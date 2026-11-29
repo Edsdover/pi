@@ -212,7 +212,7 @@ purpose and are not checked.
      retired on 2026-11-23 and its PM US key was deleted on 2026-11-28;
    - SSH: each machine uses its own key. The Pis already accept both the desktop's and the Mac's. The VPS
      (`trader@51.120.122.61`) must accept the machine's key too, and `~/.ssh/config` needs `pi`, `pi-local`,
-     `pi2`, `pi2-local` and the VPS (the desktop's has them all; the Mac still lacks the two `pi2` entries).
+     `pi2`, `pi2-local` and the VPS (the desktop and the Mac have them all).
 4. **Claude Code's memory** is not in any repo. It lives in `~/.claude/projects/<the repo's path, with every
    \ / : turned into ->/memory/` (on the desktop: `C--Users-Byron-code-KalshiTrader-sports-trader`). When the
    work moves to the other machine for good, copy each repo's memory folder across and rename it to that
@@ -273,7 +273,7 @@ fresh install, not a clone of `pi`'s card (see above).
 
 | | `pi` | `pi2` |
 |---|---|---|
-| Hostname, Tailscale | `pi`, `100.67.30.77` | `pi2`, `100.89.126.33` (`pi2.tailf0f0b7.ts.net`). `Host pi2` and `pi2-local` on the desktop; still to add on the Mac |
+| Hostname, Tailscale | `pi`, `100.67.30.77` | `pi2`, `100.89.126.33` (`pi2.tailf0f0b7.ts.net`). `Host pi2` and `pi2-local` on the desktop and the Mac |
 | Card | Samsung PRO Endurance 32 GB | SanDisk Max Endurance 32 GB |
 | Spare drive | SanDisk Ultra 64 GB, `SPARE_ID=97879b36` | SanDisk Ultra 32 GB, `SPARE_ID=f15fdaff` since its `-f` clone on 2026-11-28 (`/etc/clone-spare.conf` and `/etc/feed-capture/copy.conf`; pass it as feed-capture's `--spare-id`) |
 | LAN | Home: `.197` eth0, `.198` wlan0 | Home: `.155` eth0, `.156` wlan0; SF: to note on arrival |
@@ -289,7 +289,7 @@ on pi2 on 2026-11-28; 11 comes before it leaves for SF, and 6.3–6.4 once it is
 
 1. ✅ Install Raspberry Pi OS (Debian 13) on an endurance card (SanDisk Max Endurance or Samsung PRO Endurance),
    its hostname (`pi2`), both SSH keys (Imager settings in "Set up by hand"). Join the tailnet and **disable its
-   key expiry**. Add `Host <name>` and `<name>-local` on the desktop and the Mac (pi2: the Mac's still to add).
+   key expiry**. Add `Host <name>` and `<name>-local` on the desktop and the Mac.
    Note the round trip to the VPS (pi2: 187 ms, direct).
 2. ✅ Redo everything in "Set up by hand" above, except the 8790/8791 rules (the deploys add them). Then
    `PI_HEALTH_HOST=pi2 sh deploy.sh` and the #info webhook in `/etc/pi-health/discord-webhook`, so everything after

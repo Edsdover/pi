@@ -280,12 +280,12 @@ fresh install, not a clone of `pi`'s card (see above).
 | Wi-Fi | `Google Wifi` (and `sf-wifi`, no longer needed) | `Google Wifi`; `sf-wifi` to add before the move |
 | PM US key, relay tokens | Its own | Its own, and the matching entries in the bot's config |
 | `net-watchdog`'s second peer | `pi2`, once they are at different sites | `pi`, likewise |
-| VPN | Tunnel, hostname, `NAME` (`Pi`), DuckDNS name; `UP_MBIT` to measure at home if the direct ways in open | Its own of each (`NAME=Pi2`); `UP_MBIT` measured in SF |
+| VPN | Tunnel `pi-static`, `static.edwindover.com`, `NAME=Pi`, its DuckDNS name; `UP_MBIT` to measure at home if the direct ways in open | Tunnel `pi2-static`, `static2.edwindover.com`, `NAME=Pi2`; DuckDNS name and `UP_MBIT` in SF |
 
 ### Bring-up order
 
-How pi2 was built, and how any new Pi is built (pi2's values in parentheses). Steps 1–5, 6.1–6.2 and 7 were done
-on pi2 on 2026-11-28; 8–11 come before it leaves for SF, and 6.3–6.4 once it is there.
+How pi2 was built, and how any new Pi is built (pi2's values in parentheses). Steps 1–5, 6.1–6.2 and 7–9 were done
+on pi2 on 2026-11-28; 10–11 come before it leaves for SF, and 6.3–6.4 once it is there.
 
 1. ✅ Install Raspberry Pi OS (Debian 13) on an endurance card (SanDisk Max Endurance or Samsung PRO Endurance),
    its hostname (`pi2`), both SSH keys (Imager settings in "Set up by hand"). Join the tailnet and **disable its
@@ -339,9 +339,11 @@ on pi2 on 2026-11-28; 8–11 come before it leaves for SF, and 6.3–6.4 once it
    `authorized_keys` with the same forced command as `pi`'s, so either can be revoked alone; Claude Code at
    `pi`'s version (`bash -s 2.1.318` to the installer); `install-repos.sh`; then `pi/test-wall.sh` and
    `pi/test-repos.sh` as `agent`, both "ALL CHECKS HELD".
-8. The VPN: `PI_VPN_HOST=pi2 sh deploy.sh`, then the pi-vpn README's "A new Pi".
-9. Prove the standby once: move alert-agent to `pi2` and back (below). A standby that has never run fails on the
-   day it is needed.
+8. ✅ The VPN: `PI_VPN_HOST=pi2 sh deploy.sh`, then the pi-vpn README's "A new Pi". pi2: xray, hysteria and the
+   geo files copied from `pi` (identical SHA-256), tunnel `pi2-static` at `static2.edwindover.com`, `NAME=Pi2`,
+   `vpn-selftest` all PASS, client files at `C:\Users\Byron\pi2-vpn-client\`. DuckDNS waits for SF.
+9. ✅ Prove the standby once: move alert-agent to `pi2` and back (below). A standby that has never run fails on the
+   day it is needed. pi2: 2026-11-28, about 2 minutes on pi2, connected and clean, then back to `pi`.
 10. Clone its spare drive, then `sudo clone-spare --verify`.
 11. Add its normal ranges to the table below once it has run a day.
 

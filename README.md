@@ -284,8 +284,8 @@ fresh install, not a clone of `pi`'s card (see above).
 
 ### Bring-up order
 
-How pi2 was built, and how any new Pi is built (pi2's values in parentheses). Steps 1–4 were done on pi2 on
-2026-11-28; steps 5–11 come before it leaves for SF.
+How pi2 was built, and how any new Pi is built (pi2's values in parentheses). Steps 1–5, 6.1–6.2 and 7 were done
+on pi2 on 2026-11-28; 8–11 come before it leaves for SF, and 6.3–6.4 once it is there.
 
 1. ✅ Install Raspberry Pi OS (Debian 13) on an endurance card (SanDisk Max Endurance or Samsung PRO Endurance),
    its hostname (`pi2`), both SSH keys (Imager settings in "Set up by hand"). Join the tailnet and **disable its
@@ -311,13 +311,15 @@ How pi2 was built, and how any new Pi is built (pi2's values in parentheses). St
       slot:** a dry relay answers 200 without placing anything, so a failover to it quietly stops PM US trading.
    5. At a quiet time, stop `pi`'s relay: expect a failover to `pi2`, then a fail-back 5 minutes after it is
       started again (§12.10 step 3). Done 2026-11-28 (see "Tested").
-5. feed-relay: `FEED_RELAY_HOST=pi2 sh deploy.sh --firewall=100.119.195.5` (no `--start`), then the SX Bet key in
-   its `/etc/feed-relay/env`. Prove it with a short supervised run (start, `/healthz` from the VPS, stop). In the
+5. ✅ feed-relay: `FEED_RELAY_HOST=pi2 sh deploy.sh --firewall=100.119.195.5` (no `--start`), then the SX Bet key
+   in its `/etc/feed-relay/env` and `sxbet` in its `FEED_RELAY_FEEDS` (pi2: `pi`'s read-only key, copied). Prove it with a short supervised run (start, `/healthz` from the VPS, stop). In the
    bot, add pi2 under `relay.pis` in `config/sources.yaml` with a token variable of its own (e.g.
-   `token_env: FEED_RELAY_PI2_TOKEN`) and pi2's token in the VPS `.env`. Leave it stopped until it is in SF.
+   `token_env: FEED_RELAY_PI2_TOKEN`; in sports-trader since `95d01185`). Leave it stopped until it is in SF, and
+   its token out of the VPS `.env` until then: with the variable unset the bot skips that Pi with one startup
+   warning, so a stopped Pi never alerts.
 6. feed-capture (its README, "Before it starts"), each step run from the feed-capture repo on the desktop:
-   1. Reachability from its address (step 3); for pi2, again from SF.
-   2. Install without `--start`, with its own spare id: `FEED_CAPTURE_HOST=pi2 sh deploy.sh --spare-id=<8 hex>`
+   1. ✅ Reachability from its address (step 3); for pi2, again from SF.
+   2. ✅ Install without `--start`, with its own spare id: `FEED_CAPTURE_HOST=pi2 sh deploy.sh --spare-id=<8 hex>`
       (owner's OK). The id is the first 8 hex digits of the spare's PARTUUID, as in its `/etc/clone-spare.conf`
       (pi2: `f305c1f0`). pmus-relay on the Pi must already carry the on-Pi timing probe (any pmus-relay from `6a1eaeb`
       on).
@@ -330,8 +332,13 @@ How pi2 was built, and how any new Pi is built (pi2's values in parentheses). St
       deploy.sh --start` (owner's OK): the capture full-time, and the weekly copy to its spare each Sunday.
    5. Alerts are pi-health's once the capture is enabled; leave alert-agent's `FEED_CAPTURE_STATUS` unset. Pull its
       data with `sh tools/pull.sh pi2`, into its own folder: the review never mixes the two Pis' timings.
-7. `CHANGELOG_WATCH_HOST=pi2 sh deploy.sh`, then alert-agent's setup from its README and
-   `ALERT_AGENT_HOST=pi2 sh deploy.sh`, both **without** `--start`, the webhook and env in place.
+7. ✅ `CHANGELOG_WATCH_HOST=pi2 sh deploy.sh`, then alert-agent's setup from its README and
+   `ALERT_AGENT_HOST=pi2 sh deploy.sh`, both **without** `--start`, the webhook and env in place. For pi2: the
+   `agent` system user (home 700); `/etc/alert-agent/env` and the changelog-watch webhook copied from `pi` (one
+   Discord bot, one Claude login, one GitHub token); **its own VPS pull key**, `alert-agent-pi2` in the VPS's
+   `authorized_keys` with the same forced command as `pi`'s, so either can be revoked alone; Claude Code at
+   `pi`'s version (`bash -s 2.1.318` to the installer); `install-repos.sh`; then `pi/test-wall.sh` and
+   `pi/test-repos.sh` as `agent`, both "ALL CHECKS HELD".
 8. The VPN: `PI_VPN_HOST=pi2 sh deploy.sh`, then the pi-vpn README's "A new Pi".
 9. Prove the standby once: move alert-agent to `pi2` and back (below). A standby that has never run fails on the
    day it is needed.

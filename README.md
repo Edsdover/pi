@@ -1,8 +1,8 @@
 # The Pi
 
-An overview of the home Raspberry Pi: what it is for, the machine, what runs on it, where each piece comes from,
-and how a second Pi will match it. Add to it as services come and go. This folder is also how a second machine
-gets the code: see [This folder and the second machine](#this-folder-and-the-second-machine).
+An overview of the Raspberry Pis: what they are for, the machine, what runs on it, where each piece comes from,
+and how the second Pi (`pi2`) matches the first (`pi`). Add to it as services come and go. This folder is also
+how a second machine gets the code: see [This folder and the second machine](#this-folder-and-the-second-machine).
 
 ## What it is for
 
@@ -11,7 +11,7 @@ address, or are better done there, so the Pi does them:
 
 - **Places Polymarket US orders.** PM US refuses order writes from the Norway VPS (geo-blocked since 2026-08-28).
   The Pi's `pmus-relay` signs and sends them from a US residential IP. This is the most important job on the Pi:
-  it carries every PM US order.
+  it carries every PM US order. `pi` is the bot's primary relay and `pi2` its backup (see [Two Pis](#two-pis)).
 - **Reads league feeds** that refuse the VPS or are faster from here (`feed-relay`), and serves them to the bot.
 - **Records game state** from Kalshi, ESPN, NCAA and Polymarket for later analysis (`feed-capture`).
 - **Watches for trouble:** a Claude Code agent answers the bot's Discord alerts (`alert-agent`), and the venues'
@@ -23,13 +23,15 @@ Cloudflare tunnel) reach it.
 
 ## The machine
 
+This table is `pi`'s. pi2 is the same build; its own values are in [What differs per Pi](#what-differs-per-pi).
+
 | | |
 |---|---|
 | Hardware / OS | Raspberry Pi 5, 4 GB, Debian 13 (trixie), Samsung PRO Endurance 32 GB SD card (29 GB usable). Hostname `pi` |
 | Boot backup | A clone of the SD card on a SanDisk Ultra 64 GB in the USB reader, in a blue USB 3 port (disk id `97879b36`). Boot order SD → NVMe → USB, so it boots on its own if the card dies. See [Spare boot drive](#spare-boot-drive) |
 | SSH | `ssh pi` (over Tailscale, `pi.tailf0f0b7.ts.net`) or `ssh pi-local` (LAN, `pi.local`). User `byron`, keys only, no password login. Two keys are accepted: the desktop's (`~/.ssh/id_ed25519_pi`, comment `pi-homeserver`, no passphrase) and the Mac's. With the desktop off, the Mac is the only way in |
-| Addresses | In Portland: LAN `192.168.1.197` on eth0 (wlan0 `.198` also up as a backup). These change at every site; Tailscale `100.67.30.77` never does |
-| DNS | Tailscale MagicDNS (`100.100.100.100`), which forwards to the router (`192.168.1.1` in Portland) |
+| Addresses | At home (Washington, near Portland): LAN `192.168.1.197` on eth0 (wlan0 `.198` also up as a backup). These change at every site; Tailscale `100.67.30.77` never does |
+| DNS | Tailscale MagicDNS (`100.100.100.100`), which forwards to the router (`192.168.1.1` at home) |
 | Firewall | `ufw`. Relay ports 8790/8791 are open only to the trading VPS (`100.119.195.5`) over Tailscale. SSH is open on Tailscale and the LAN. UDP 41641 is open for direct Tailscale connections. Full list in "Set up by hand" |
 | Recovering on its own | Boots on power restore. The hardware watchdog reboots it after a 1-minute hang. `net-watchdog` reboots it after 15 minutes with no internet and no Tailscale. Security updates install unattended, but **nothing reboots for a new kernel**: when `/var/run/reboot-required` exists, `sudo reboot` at a quiet time |
 | Restarting it remotely | **`sudo reboot`, never `sudo poweroff`.** A Pi that is powered off stays off until someone unplugs it and plugs it back in |
@@ -86,7 +88,7 @@ capped at 800 MB and run at lower CPU/IO weight than the relay.
 | `tailscaled` | Tailscale: SSH, VPS ↔ Pi relay traffic, MagicDNS |
 | `chrony` + `chrony-wait` | Clock. Replaces `systemd-timesyncd`. pmus-relay waits for the clock to sync before it starts, because PM US rejects signatures more than 30 s off and the Pi has no RTC battery |
 | `ufw` | Firewall |
-| `NetworkManager` | Ethernet first (route metric 100); saved Wi-Fi carries traffic only when the cable is out (metric 600). Two saved networks: `Google Wifi` (Portland, kept on purpose as a fallback) and `sf-wifi` (password not yet verified: check it in SF). On Wi-Fi alone the relay and the Cloudflare VPN path work; the direct VPN ways in, UPnP and `vpn-qos` assume eth0 |
+| `NetworkManager` | Ethernet first (route metric 100); saved Wi-Fi carries traffic only when the cable is out (metric 600). `Google Wifi` (home) on both Pis; `sf-wifi` (password not yet verified) on `pi` and still to add on pi2, which goes to SF. On Wi-Fi alone the relay and the Cloudflare VPN path work; the direct VPN ways in, UPnP and `vpn-qos` assume eth0 |
 | `unattended-upgrades` | Security updates, plus cloudflared from Cloudflare's apt repo |
 | `ssh`, `avahi-daemon`, `cron`, `bluetooth`, `cloud-init` | Stock Raspberry Pi OS / Debian. Nothing of ours uses bluetooth or cron |
 
@@ -112,7 +114,8 @@ All of them restart a service that is already running, so it picks up the new co
 **2. Set up by hand on the Pi, in no repo.** These are lost on a fresh install unless redone:
 
 - Raspberry Pi Imager settings: Raspberry Pi OS Lite 64-bit, the hostname, user `byron`, SSH with **public keys
-  only**, both keys (the desktop's `id_ed25519_pi.pub` and the Mac's). Wi-Fi can be added later.
+  only**, both keys (the desktop's `id_ed25519_pi.pub` and the Mac's), time zone `America/Los_Angeles`. No Wi-Fi
+  (added later in NetworkManager). Imager remembers the last card's settings: check the hostname every time.
 - Boot order `BOOT_ORDER=0xf461` in the EEPROM (`sudo rpi-eeprom-config --edit`).
 - `cgroup_enable=memory` at the end of `/boot/firmware/cmdline.txt`. Without it every `MemoryMax` above is
   silently ignored. Check: `memory` appears in `/sys/fs/cgroup/cgroup.controllers`.
@@ -139,10 +142,13 @@ All of them restart a service that is already running, so it picks up the new co
   Check against `sudo ufw status verbose` on the other Pi.
 - Tailscale (and its apt repo), Cloudflare's apt repo for cloudflared. **Disable key expiry** for the Pi in the
   Tailscale admin console (Machines → … → Disable key expiry), or it drops off the tailnet after about 6 months
-  and the bot loses that relay. `pi`, the VPS and the desktop have it disabled; the Mac's key expires 2027-04-30.
+  and the bot loses that relay. `pi`, `pi2`, the VPS and the desktop have it disabled; the Mac's key expires
+  2027-04-30.
 - Saved Wi-Fi connections in NetworkManager: `sudo nmcli con add type wifi con-name <name> ssid '<SSID>'
   wifi-sec.key-mgmt wpa-psk ipv4.route-metric 600 ipv6.route-metric 600`, then type the password in
-  `sudo nmtui` (Edit a connection), never on a command line. Route metric 600 keeps Ethernet (100) first.
+  `sudo nmtui` (Edit a connection), never on a command line: `ssh -t <pi> sudo nmtui` from a real terminal. Route
+  metric 600 keeps Ethernet (100) first. A card written with no Wi-Fi in Imager starts with the radio off: first
+  `sudo rfkill unblock wifi && sudo nmcli radio wifi on`.
 - **DNS stays Tailscale's** (on `pi` since 2026-11-23): `/etc/NetworkManager/conf.d/90-dns-none.conf` with `[main]`
   and `dns=none`, then `sudo systemctl reload NetworkManager`, so NetworkManager never rewrites `/etc/resolv.conf`
   to the router when a link reconnects. alert-agent and feed-capture are fenced off the LAN and can only use
@@ -158,11 +164,13 @@ All of them restart a service that is already running, so it picks up the new co
   `sudo systemctl edit net-watchdog.service` and add
   `[Service]` / `Environment="NETWD_TS_PEERS=sports-trader-vps pi2"` (`pi` on pi2). No code change: the
   script already reads `NETWD_TS_PEERS`, and `clone-spare` copies the drop-in with `/etc/systemd/system`.
-- **Open decision: passwordless sudo.** `/etc/sudoers.d/010-byron-setup` (on `pi`) lets `byron` sudo without a
-  password. It was added for the setup and meant to go, but every `deploy.sh` runs `ssh <pi> 'sudo …'` with no
-  terminal, so the deploys depend on it. Either keep it on purpose and add it to pi2 (then anyone holding one of
-  the SSH keys is root, and the desktop's key has no passphrase), or remove it and change the deploys to
-  `ssh -t` and type the password.
+- **Passwordless sudo, on purpose** (owner, 2026-11-28, both Pis): `/etc/sudoers.d/010-byron-setup` holds
+  `byron ALL=(ALL) NOPASSWD:ALL`. Every `deploy.sh` runs `ssh <pi> 'sudo …'` with no terminal and depends on it.
+  The cost: anyone holding one of the SSH keys is root, and the desktop's key has no passphrase. On a new card,
+  sudo still asks for the Imager password, so add it from a real terminal (not Claude Code's `!`, which cannot
+  answer a password prompt):
+  `ssh -t <pi>-local "echo 'byron ALL=(ALL) NOPASSWD:ALL' | sudo tee /etc/sudoers.d/010-byron-setup >/dev/null &&
+  sudo chmod 440 /etc/sudoers.d/010-byron-setup && sudo visudo -cf /etc/sudoers.d/010-byron-setup"`.
 - alert-agent's user `agent`, Claude Code installed and logged in as that user, its GitHub token and VPS pull key,
   `/etc/alert-agent/env` (steps in its README).
 - changelog-watch's `/etc/changelog-watch/discord-webhook` (steps in its README).
@@ -200,11 +208,11 @@ purpose and are not checked.
 3. **Secrets, by hand, never through GitHub.** Use a password manager or `scp` over Tailscale, and copy only what
    this machine will use:
    - `sports-trader`: `.env`, `private_key.pem`, `data/dashboard_secret`;
-   - `feed-relay/.env`, `alert-agent/env`. Nothing needs `pmus-relay/.env` off the Pi: the desktop's standby relay
-     retired on 2026-11-23;
+   - `feed-relay/.env`, `alert-agent/env`. Nothing needs `pmus-relay/.env` off the Pis: the desktop's standby relay
+     retired on 2026-11-23 and its PM US key was deleted on 2026-11-28;
    - SSH: each machine uses its own key. The Pis already accept both the desktop's and the Mac's. The VPS
-     (`trader@51.120.122.61`) must accept the machine's key too, and `~/.ssh/config` needs `pi`, `pi-local`
-     (later `pi2`) and the VPS.
+     (`trader@51.120.122.61`) must accept the machine's key too, and `~/.ssh/config` needs `pi`, `pi-local`,
+     `pi2`, `pi2-local` and the VPS (the desktop's has them all; the Mac still lacks the two `pi2` entries).
 4. **Claude Code's memory** is not in any repo. It lives in `~/.claude/projects/<the repo's path, with every
    \ / : turned into ->/memory/` (on the desktop: `C--Users-Byron-code-KalshiTrader-sports-trader`). When the
    work moves to the other machine for good, copy each repo's memory folder across and rename it to that
@@ -244,71 +252,81 @@ a timer: an automatic clone would copy a quietly broken card onto the backup. Th
 
 ## Two Pis
 
-A second Pi joins at another location, so that either can cover for the other. This Pi (`pi`) goes to
-California; the second (`pi2`) stays here, on the desktop's network. Until this one moves, both sit on the same
-home line, so a home outage still takes out both. The second Pi runs the same setup with its own identity and a
-few settings changed. It must be a fresh install, not a clone of this card (see above).
+Two Pis at two locations, so that either can cover for the other. `pi` stays at home (Washington, near Portland).
+`pi2` (set up 2026-11-28) goes to San Francisco around 2026-12-18; until then both sit on the same home line, so a
+home outage still takes out both. pi2 runs the same setup with its own identity and a few settings changed. It is a
+fresh install, not a clone of `pi`'s card (see above).
 
 ### What each service does on each Pi
 
-| Service | `pi` (California) | `pi2` (here) |
+| Service | `pi` (home) | `pi2` (San Francisco from ~2026-12-18) |
 |---|---|---|
-| `pmus-relay` | Primary relay, `PMUS_RELAY_URL` | Backup relay, `PMUS_RELAY_BACKUP_URL`, taking the desktop's slot; the desktop's relay retires. The bot heartbeats both, writes through one, and tells each its role, so the standby's dead-man switch holds fire (`sports-trader/docs/PMUS_RELAY_SPEC.md` §12). Its own PM US key and token |
-| `feed-relay` | Runs | Runs all the time too; the bot reads both and keeps the first copy of each state (its SPEC §4a). `FEED_RELAY_POLL_PHASE=0.5` puts its polls between the other's |
-| `feed-capture` | Runs | Runs (its README, "Two Pis") |
-| `pi-health` | Runs | Runs, from the first day: posts to #info only when a problem starts, independent of alert-agent |
-| `alert-agent` + `changelog-watch` | Run | Installed and kept current, stopped and disabled. One Discord bot: two running agents would both answer every alert. See "Moving alert-agent" |
-| `pi-vpn` | Its own exit | Its own exit, tunnel, hostname, DuckDNS name and secrets, entries named `Pi2-…`. Clients import both (pi-vpn README, "Two Pis") |
+| `pmus-relay` | Primary relay: `PMUS_RELAY_URL`, `PMUS_RELAY_NAME=pi` | Backup relay since 2026-11-28: `PMUS_RELAY_BACKUP_URL`, `PMUS_RELAY_BACKUP_NAME=pi2` (it took the retired desktop's slot). The bot heartbeats both, writes through one, and tells each its role, so the standby's dead-man switch holds fire (`sports-trader/docs/PMUS_RELAY_SPEC.md` §12). Its own PM US key and token |
+| `feed-relay` | Runs | Installed but stopped (Bring-up step 5) until it is in SF; then runs all the time too, with `FEED_RELAY_POLL_PHASE=0.5` so its polls fall between `pi`'s. The bot reads both and keeps the first copy of each state (its SPEC §4a) |
+| `feed-capture` | Runs | Installed but stopped (Bring-up step 6) until it is in SF and measured there (its README, "Two Pis") |
+| `pi-health` | Runs | Runs (since 2026-11-28): posts to #info only when a problem starts, independent of alert-agent |
+| `alert-agent` + `changelog-watch` | Run | Installed (Bring-up step 7) and kept current, stopped and disabled. One Discord bot: two running agents would both answer every alert. See "Moving alert-agent" |
+| `pi-vpn` | Its own exit. Today only the Cloudflare entries: 443 closed in `ufw`, `UP_MBIT` empty, `vpn-upnp` off. If the direct ways in are opened at home, they open on `pi` (pi-vpn README, moving-day checklist steps 1–9, on the home router) | Its own exit (Bring-up step 8), tunnel, hostname, DuckDNS name and secrets, entries named `Pi2-…`. Clients import both (pi-vpn README, "Two Pis") |
 | `net-watchdog`, `clone-spare`, the setup in "Set up by hand" | Same | Same |
 
 ### What differs per Pi
 
-- Hostname (`pi2`), which sets its Tailscale MagicDNS name; a new Tailscale login and address; a `Host pi2` entry
-  in the desktop's `~/.ssh/config`.
-- Its own PM US key, its own pmus-relay and feed-relay tokens, and the matching entries in the bot's config.
-- Its own spare drive: `/etc/clone-spare.conf` and feed-capture's `--spare-id`.
-- Its site's Wi-Fi connection and router.
-- `net-watchdog`'s second Tailscale peer: the other Pi, once they are at different sites.
-- The VPN's tunnel, hostname, `NAME`, DuckDNS name, and `UP_MBIT` measured on its own line.
+| | `pi` | `pi2` |
+|---|---|---|
+| Hostname, Tailscale | `pi`, `100.67.30.77` | `pi2`, `100.89.126.33` (`pi2.tailf0f0b7.ts.net`). `Host pi2` and `pi2-local` on the desktop; still to add on the Mac |
+| Card | Samsung PRO Endurance 32 GB | SanDisk Max Endurance 32 GB |
+| Spare drive | SanDisk Ultra 64 GB, `SPARE_ID=97879b36` | SanDisk Ultra 32 GB, `SPARE_ID=f305c1f0` (`/etc/clone-spare.conf`, and feed-capture's `--spare-id`) |
+| LAN | Home: `.197` eth0, `.198` wlan0 | Home: `.155` eth0, `.156` wlan0; SF: to note on arrival |
+| Wi-Fi | `Google Wifi` (and `sf-wifi`, no longer needed) | `Google Wifi`; `sf-wifi` to add before the move |
+| PM US key, relay tokens | Its own | Its own, and the matching entries in the bot's config |
+| `net-watchdog`'s second peer | `pi2`, once they are at different sites | `pi`, likewise |
+| VPN | Tunnel, hostname, `NAME` (`Pi`), DuckDNS name; `UP_MBIT` to measure at home if the direct ways in open | Its own of each (`NAME=Pi2`); `UP_MBIT` measured in SF |
 
 ### Bring-up order
 
-1. Install Raspberry Pi OS (Debian 13) on an endurance card (SanDisk Max Endurance or Samsung PRO Endurance),
-   hostname `pi2`, both SSH keys (Imager settings in "Set up by hand"). Join the tailnet and **disable its key
-   expiry**. Add `Host pi2` on the desktop and the Mac. Note the round trip to the VPS.
-2. Redo everything in "Set up by hand" above, except the 8790/8791 rules (the deploys add them). Then
+How pi2 was built, and how any new Pi is built (pi2's values in parentheses). Steps 1–4 were done on pi2 on
+2026-11-28; steps 5–11 come before it leaves for SF.
+
+1. ✅ Install Raspberry Pi OS (Debian 13) on an endurance card (SanDisk Max Endurance or Samsung PRO Endurance),
+   its hostname (`pi2`), both SSH keys (Imager settings in "Set up by hand"). Join the tailnet and **disable its
+   key expiry**. Add `Host <name>` and `<name>-local` on the desktop and the Mac (pi2: the Mac's still to add).
+   Note the round trip to the VPS (pi2: 187 ms, direct).
+2. ✅ Redo everything in "Set up by hand" above, except the 8790/8791 rules (the deploys add them). Then
    `PI_HEALTH_HOST=pi2 sh deploy.sh` and the #info webhook in `/etc/pi-health/discord-webhook`, so everything after
    this step is watched.
-3. Check from its address: PM US geogate, NBB and LNB (feed-relay SPEC §9.2), feed-capture's `reachability.py`.
-4. pmus-relay, with the owner's OK at each step. The desktop keeps the bot's backup slot until the last step:
+3. ✅ Check from its address: the PM US API answers, NBB and LNB answer (feed-relay SPEC §9.2), and feed-capture's
+   `reachability.py`: `scp tools/reachability.py endpoints.json pi2:/tmp/`, then on the Pi a throwaway venv in
+   `/tmp` (tmpfs) with `httpx` and `websockets`, `PYTHONDONTWRITEBYTECODE=1 nice -n 15 /tmp/rv/bin/python -I
+   /tmp/reachability.py /tmp/endpoints.json`, then delete all three. Every feed must answer, Polymarket Gamma and
+   its sports WebSocket especially; a blocked one goes back to the owner. **Repeat at every new address.**
+4. ✅ pmus-relay, with the owner's OK at each step:
    1. `PMUS_RELAY_HOST=pi2 sh deploy.sh --firewall=100.119.195.5` writes a dry `.env` with no key.
-   2. Give it a new PM US key of its own, `--start` it, and check `/healthz` from the VPS while it is dry.
-   3. Switch it to live with the dead-man on at 300 s, and run the $0.05 place-and-cancel from it
-      (PMUS_RELAY_SPEC §5).
+   2. The owner makes a new PM US key for it and types it into `/opt/pmus-relay/.env` (`ssh -t pi2 sudo nano
+      /opt/pmus-relay/.env`). `--start` it, check `/healthz` from the VPS (it needs the relay's token), and prove the
+      key with one signed `GET /v1/account/balances`.
+   3. Switch it to live with the dead-man on at 300 s, and run the $0.05 place-and-cancel through it from the VPS
+      (below).
    4. Only then point the bot's `PMUS_RELAY_BACKUP_URL`/`TOKEN` at it, with `PMUS_RELAY_BACKUP_NAME=pi2` so its
-      alerts name it (a bot deploy). **Never put a dry relay in a bot slot:** a dry relay answers 200 without
-      placing anything, so a failover to it quietly stops PM US trading.
+      alerts name it (VPS `.env`, then `sudo systemctl restart sports-trader`). **Never put a dry relay in a bot
+      slot:** a dry relay answers 200 without placing anything, so a failover to it quietly stops PM US trading.
    5. At a quiet time, stop `pi`'s relay: expect a failover to `pi2`, then a fail-back 5 minutes after it is
-      started again (§12.10 step 3). Then the desktop's relay can stop, and its key can be revoked.
+      started again (§12.10 step 3). Done 2026-11-28 (see "Tested").
 5. feed-relay: `FEED_RELAY_HOST=pi2 sh deploy.sh --firewall=100.119.195.5` (no `--start`), then the SX Bet key in
    its `/etc/feed-relay/env`. Prove it with a short supervised run (start, `/healthz` from the VPS, stop). In the
    bot, add pi2 under `relay.pis` in `config/sources.yaml` with a token variable of its own (e.g.
-   `token_env: FEED_RELAY_PI2_TOKEN`) and pi2's token in the VPS `.env`. Leave it stopped while both Pis are here
-   (below).
+   `token_env: FEED_RELAY_PI2_TOKEN`) and pi2's token in the VPS `.env`. Leave it stopped until it is in SF.
 6. feed-capture (its README, "Before it starts"), each step run from the feed-capture repo on the desktop:
-   1. Reachability from pi2's address, with feed-relay's venv: `scp tools/reachability.py endpoints.json pi2:/tmp/`,
-      then `ssh pi2 'PYTHONDONTWRITEBYTECODE=1 nice -n 15 /opt/feed-relay/.venv/bin/python -I /tmp/reachability.py
-      /tmp/endpoints.json; rm -f /tmp/reachability.py /tmp/endpoints.json'`. Every feed must answer, Polymarket Gamma
-      and its sports WebSocket especially; a blocked one goes back to the owner.
-   2. Install without `--start`, with pi2's own spare id: `FEED_CAPTURE_HOST=pi2 sh deploy.sh --spare-id=<8 hex>`
-      (the first 8 hex digits of the spare's PARTUUID, as in its `/etc/clone-spare.conf`; owner's OK). pmus-relay on
-      pi2 must already carry the on-Pi timing probe (any pmus-relay from `6a1eaeb` on).
-   3. The one-day measurement, after the move (below): `ssh pi2 'sudo systemd-run --unit=feed-capture-measure
-      --collect /opt/feed-capture/tools/measure/measure.sh 24'`. A day later, before any reboot (the samples are on
-      tmpfs), copy `samples.tsv` and the relay's `on-pi ms` lines off and run `tools/measure/analyze.py` on them.
-      **Stop and report if the on hours' p95 is more than 10 ms over the off hours'.** `pi` measured -0.03 ms,
-      2.4% of a core, 133 MiB at peak.
-   4. Keep the caps (CPUQuota=25%, MemoryMax=300M) unless pi2's numbers need others; then `FEED_CAPTURE_HOST=pi2 sh
+   1. Reachability from its address (step 3); for pi2, again from SF.
+   2. Install without `--start`, with its own spare id: `FEED_CAPTURE_HOST=pi2 sh deploy.sh --spare-id=<8 hex>`
+      (owner's OK). The id is the first 8 hex digits of the spare's PARTUUID, as in its `/etc/clone-spare.conf`
+      (pi2: `f305c1f0`). pmus-relay on the Pi must already carry the on-Pi timing probe (any pmus-relay from `6a1eaeb`
+      on).
+   3. The one-day measurement, once it is at its own site (for pi2, in SF): `ssh pi2 'sudo systemd-run
+      --unit=feed-capture-measure --collect /opt/feed-capture/tools/measure/measure.sh 24'`. A day later, before any
+      reboot (the samples are on tmpfs), copy `samples.tsv` and the relay's `on-pi ms` lines off and run
+      `tools/measure/analyze.py` on them. **Stop and report if the on hours' p95 is more than 10 ms over the off
+      hours'.** `pi` measured -0.03 ms, 2.4% of a core, 133 MiB at peak.
+   4. Keep the caps (CPUQuota=25%, MemoryMax=300M) unless its numbers need others; then `FEED_CAPTURE_HOST=pi2 sh
       deploy.sh --start` (owner's OK): the capture full-time, and the weekly copy to its spare each Sunday.
    5. Alerts are pi-health's once the capture is enabled; leave alert-agent's `FEED_CAPTURE_STATUS` unset. Pull its
       data with `sh tools/pull.sh pi2`, into its own folder: the review never mixes the two Pis' timings.
@@ -320,43 +338,71 @@ few settings changed. It must be a fresh install, not a clone of this card (see 
 10. Clone its spare drive, then `sudo clone-spare --verify`.
 11. Add its normal ranges to the table below once it has run a day.
 
-### While both Pis are here (pi2's arrival to `pi`'s move, about 2026-12-17)
+**The $0.05 place-and-cancel** (step 4.3, and from every new site). No script exists; it is three requests to the
+relay from the VPS with that relay's token, each answered with `venue_status`:
 
-For about two weeks both Pis share one home line and one public IP. What that changes:
+1. `POST /v1/order` with `{"client_ref": "<name>-test:1", "payload": {...}}`: 1 contract, `ORDER_TYPE_LIMIT`, price
+   `0.05`, `TIME_IN_FORCE_GOOD_TILL_CANCEL`, `participateDontInitiate: true`, on a long-dated market whose best bid
+   is far above $0.05 (pi2 used `tec-nfl-afcwest-2027-01-10-w-den`), so it can only rest.
+2. A signed `GET /v1/orders/open` with the Pi's key shows it resting; then `POST /v1/order/<id>/cancel` with
+   `{"payload": {"marketSlug": ...}}`, and the open orders are empty again.
+3. Optionally `POST /v1/orders/open/cancel` with `{"payload": {"slugs": [<that market>]}}`: the dead-man's path,
+   scoped to the test market.
+
+**Never send that relay a heartbeat by hand:** it arms the dead-man switch, which cancels every open order on the
+account (the bot's too) 5 minutes later. And never an unscoped cancel-all while the bot has orders resting.
+
+### While both Pis are here (2026-11-28 to pi2's move, about 2026-12-18)
+
+For about three weeks both Pis share one home line and one public IP. What that changes:
 
 - **feed-relay and feed-capture stay stopped on pi2.** Two copies from one address only double each site's polls
-  from that address (three for feed-capture's feeds while the desktop recorder still runs), and add no cover:
-  one home outage takes out both Pis, and feed-relay feeds no trading yet (every league is `shadow` in the bot).
-  Both are installed and proven on pi2, and start there **the day `pi` is unplugged**, so its rows never stop
-  arriving during the move: `ssh pi2 'sudo systemctl enable --now feed-relay feed-capture'` (feed-capture after
-  its measurement). `FEED_RELAY_POLL_PHASE=0.5` comes after the move too.
-- **pmus-relay runs on pi2 from the start**, as the bot's backup. Relays poll nothing: the standby only takes the
-  bot's heartbeats. It covers a failure of `pi` itself, and it carries the orders while `pi` travels.
+  from that address (three for feed-capture's feeds while the desktop recorder still runs), and add no cover: one
+  home outage takes out both Pis, and feed-relay feeds no trading yet (every league is `shadow` in the bot). `pi`
+  keeps running both throughout, so nothing stops on moving day. They start on pi2 once it is in SF.
+- **pmus-relay runs on pi2 from the start** (2026-11-28), as the bot's backup. Relays poll nothing: the standby
+  only takes the bot's heartbeats. It covers a failure of `pi` itself.
 - **The desktop recorder retires after `pi`'s Sunday read, 2026-11-29**, if it is clean (owner 2026-11-24; the
-  sports-trader ROADMAP checkpoint), not after 7 days on both Pis. pi2's capture starts on moving day, as below.
-- **VPN:** only pi2 maps external 443 on this router, and only pi2 sets `UP_MBIT`: two Pis each shaping one uplink
-  to just under its rate would let the router queue again. `pi` keeps `UP_MBIT` empty until it is measured in SF.
+  sports-trader ROADMAP checkpoint), not after 7 days on both Pis.
+- **VPN:** today neither Pi maps external 443 or sets `UP_MBIT`; both serve only their Cloudflare entries. If the
+  direct ways in are opened on this router, only `pi` gets the 443 mapping and only `pi` sets `UP_MBIT` (it stays
+  here): two Pis each shaping one uplink to just under its rate would let the router queue again. pi2 keeps
+  `UP_MBIT` empty until it is measured in SF.
 - **On the LAN:** a DHCP reservation for each Pi, and `ssh pi2-local` (`pi2.local`) beside `pi-local`.
-- **Both get the DNS fix** in "Set up by hand", or a router blip can cut fenced services off DNS again.
+- **Both have the DNS fix** in "Set up by hand", or a router blip can cut fenced services off DNS again.
 
-Moving day for `pi`:
+### Moving day for pi2
 
-1. Move alert-agent to pi2 first (below), so the agent is not dark while `pi` travels.
-2. Start feed-relay (and feed-capture, if measured) on pi2.
-3. Just before: `sudo clone-spare --verify` (re-clone if it is stale), then shut down with `sudo poweroff` (the
-   one time it is right: someone is there to unplug it). Unplug `pi`. The bot fails over to pi2's relay within
-   about 90 s (3 missed beats). `pi` keeps its Tailscale address, so nothing in the bot changes. Take the USB
-   reader with the spare out for the trip and pack it separately; it holds every secret.
-4. In SF, put the USB reader back in a blue USB 3 port, plug in Ethernet, then power. Everything after this is
-   remote over `ssh pi`. Check the Wi-Fi backup joined: `nmcli -f NAME,DEVICE con show --active` should list
-   `sf-wifi` on `wlan0` (if not, the saved password is wrong: fix it in `sudo nmtui`). Then run the $0.05 place-and-cancel from `pi` (PMUS_RELAY_SPEC §12.9): California is not verified
-   for this account. If it is refused, the bot marks `pi` unusable and pi2 carries; then make pi2 the primary.
-5. **Which Pi is primary** is the bot's config (`PMUS_RELAY_URL` primary, `PMUS_RELAY_BACKUP_URL` backup), not
+Before it leaves:
+
+0. Bring-up steps 5–11 done: everything installed, the alert-agent standby proven, the spare cloned.
+1. Save `sf-wifi` on pi2 ("Set up by hand"), so it has a Wi-Fi backup in SF.
+2. Nothing to move: alert-agent, feed-relay and feed-capture all stay on `pi`.
+3. `sudo clone-spare --verify` on pi2 (re-clone if it is stale), then shut it down with `sudo poweroff` (the one
+   time it is right: someone is there to unplug it). Unplug it. The bot loses only its backup: it warns that pi2's
+   heartbeat is failing, and `pi` carries every order alone until pi2 is back. pi2 keeps its Tailscale address, so
+   nothing in the bot changes. Take the USB reader with the spare out for the trip and pack it separately; it holds
+   every secret.
+
+In SF:
+
+4. Put the USB reader back in a blue USB 3 port, plug in Ethernet, then power. Everything after this is remote over
+   `ssh pi2`. Check the Wi-Fi backup joined: `nmcli -f NAME,DEVICE con show --active` should list `sf-wifi` on
+   `wlan0` (if not, the saved password is wrong: fix it in `sudo nmtui`). Note its LAN addresses above.
+5. Run the $0.05 place-and-cancel through pi2 (above), first thing: California is not verified for this account.
+   If it is refused, the bot needs no change: it marks a relay unusable on its first geo-refused write
+   (PMUS_RELAY_SPEC §12.4), and `pi` carries alone. But `pi` then has no backup until it is resolved, and if `pi`
+   fails before this check, the first order sent through pi2 is the one that finds out. Take it to the owner.
+6. Bring-up step 3's checks from the SF address. Then feed-relay with `FEED_RELAY_POLL_PHASE=0.5` (`ssh pi2 'sudo
+   systemctl enable --now feed-relay'`, after the bot's `relay.pis` entry of Bring-up step 5), and feed-capture's
+   measurement and start (Bring-up step 6).
+7. **Which Pi is primary** is the bot's config (`PMUS_RELAY_URL` primary, `PMUS_RELAY_BACKUP_URL` backup), not
    speed. Compare both legs of an order for each Pi: VPS to Pi (`tailscale ping` from the VPS, or `/healthz` timed)
    and Pi to PM US: `sudo /opt/pi-health/pi-health --latency` on each Pi prints both, against its 7-day normal
-   (and pi-health posts if either slows down for 30 minutes). If pi2 is clearly faster, or California is refused, swap the two in the VPS `.env` (a bot deploy).
-6. The bot fails back to `pi` after 5 healthy minutes. Then the VPN moving-day steps for `pi` (pi-vpn README), and
-   `FEED_RELAY_POLL_PHASE=0.5` on pi2.
+   (and pi-health posts if either slows down for 30 minutes). If pi2 is clearly faster, swap the two in the VPS
+   `.env` (a bot restart), along with the two `_NAME`s.
+8. The VPN moving-day steps for pi2 (pi-vpn README), `UP_MBIT` measured on the SF line, and each Pi's
+   `net-watchdog` given the other as a second peer ("Set up by hand").
 
 ### Moving alert-agent
 
@@ -377,10 +423,10 @@ When one Pi is dark for long enough that you want the agent back: run the second
 boot, and the two agents answer every alert twice. The Pi that took over starts changelog-watch from an empty
 state: its first run is a baseline, so changes published while the other was dark are not reported.
 
-## Tested on `pi`
+## Tested
 
-Done for real on the hardware, 2026-10-31 to 2026-11-04, so they need not be re-proven unless the setup behind
-them changes. Repeat the relevant ones on pi2.
+Done for real on the hardware, on `pi` from 2026-10-31 to 2026-11-04 and with pi2 from 2026-11-28, so they need
+not be re-proven unless the setup behind them changes. Repeat the relevant ones on pi2.
 
 | Test | Result |
 |---|---|
@@ -392,6 +438,7 @@ them changes. Repeat the relevant ones on pi2.
 | Wi-Fi only, then the cable back | Stayed up on Wi-Fi; went back to Ethernet, Tailscale back to a direct path |
 | Relay failover and fail-back between `pi` and the desktop (2026-11-01) | Bot failed over and back; neither dead-man switch fired |
 | Memory caps (2026-11-04) | Every `MemoryMax` checked against real use after `cgroup_enable=memory` |
+| Relay failover and fail-back between `pi` and `pi2` (2026-11-28, `pi`'s relay stopped 4 minutes) | Failover to pi2 after 3 missed beats (76 s), 31 s hold; pi2 carried 4 real orders; fail-back after 302 s healthy, 30 s hold. No dead-man fire, no cancels |
 
 ## Performance checks
 

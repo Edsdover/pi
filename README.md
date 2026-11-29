@@ -33,7 +33,7 @@ This table is `pi`'s. pi2 is the same build; its own values are in [What differs
 | Addresses | At home (Washington, near Portland): LAN `192.168.1.197` on eth0 (wlan0 `.198` also up as a backup). These change at every site; Tailscale `100.67.30.77` never does |
 | DNS | Tailscale MagicDNS (`100.100.100.100`), which forwards to the router (`192.168.1.1` at home) |
 | Firewall | `ufw`. Relay ports 8790/8791 are open only to the trading VPS (`100.119.195.5`) over Tailscale. SSH is open on Tailscale and the LAN. UDP 41641 is open for direct Tailscale connections. Full list in "Set up by hand" |
-| Recovering on its own | Boots on power restore. The hardware watchdog reboots it after a 1-minute hang. `net-watchdog` reboots it after 15 minutes with no internet and no Tailscale. Security updates install unattended, but **nothing reboots for a new kernel**: when `/var/run/reboot-required` exists, `sudo reboot` at a quiet time |
+| Recovering on its own | Boots on power restore. The hardware watchdog reboots it after a 1-minute hang. `net-watchdog` reboots it after 15 minutes with no internet and no Tailscale. Debian's security updates and cloudflared install unattended; nothing reboots for them. **Everything else is by hand**, the Raspberry Pi kernel, firmware and bootloader package and Tailscale included (see `unattended-upgrades` below) |
 | Restarting it remotely | **`sudo reboot`, never `sudo poweroff`.** A Pi that is powered off stays off until someone unplugs it and plugs it back in |
 | Clock | No RTC battery. After a boot with no network the clock starts at 2026-10-31 (the last time saved before chrony replaced timesyncd) until chrony syncs, so the first log lines of such a boot carry that date. Harmless: pmus-relay waits for the sync |
 
@@ -89,7 +89,7 @@ capped at 800 MB and run at lower CPU/IO weight than the relay.
 | `chrony` + `chrony-wait` | Clock. Replaces `systemd-timesyncd`. pmus-relay waits for the clock to sync before it starts, because PM US rejects signatures more than 30 s off and the Pi has no RTC battery |
 | `ufw` | Firewall |
 | `NetworkManager` | Ethernet first (route metric 100); saved Wi-Fi carries traffic only when the cable is out (metric 600). `Google Wifi` (home) and `sf-wifi` (password not yet verified) on both Pis; pi2 is the one that needs `sf-wifi`. On Wi-Fi alone the relay and the Cloudflare VPN path work; the direct VPN ways in, UPnP and `vpn-qos` assume eth0 |
-| `unattended-upgrades` | Security updates, plus cloudflared from Cloudflare's apt repo |
+| `unattended-upgrades` | Debian security updates, plus cloudflared from Cloudflare's apt repo. Nothing from the Raspberry Pi archive (kernel, firmware, `rpi-eeprom`) or from Tailscale's repo: those wait for a hand upgrade. At a quiet time, on one Pi at a time: `apt list --upgradable`, then `sudo apt-get -o Dpkg::Options::=--force-confold full-upgrade` and, if `/var/run/reboot-required` exists, `sudo reboot` (the relay is back in under a minute, inside the bot's 3-beat failover window: `pi`, 2026-11-28, 37 s), then `sudo clone-spare` (a new kernel makes the spare stale). The bootloader itself only changes with `sudo rpi-eeprom-update -a`; both Pis are on the 2026-05-11 one |
 | `ssh`, `avahi-daemon`, `cron`, `bluetooth`, `cloud-init` | Stock Raspberry Pi OS / Debian. Nothing of ours uses bluetooth or cron |
 
 ## Where each piece comes from
@@ -275,7 +275,7 @@ fresh install, not a clone of `pi`'s card (see above).
 |---|---|---|
 | Hostname, Tailscale | `pi`, `100.67.30.77` | `pi2`, `100.89.126.33` (`pi2.tailf0f0b7.ts.net`). `Host pi2` and `pi2-local` on the desktop; still to add on the Mac |
 | Card | Samsung PRO Endurance 32 GB | SanDisk Max Endurance 32 GB |
-| Spare drive | SanDisk Ultra 64 GB, `SPARE_ID=97879b36` | SanDisk Ultra 32 GB, `SPARE_ID=f305c1f0` (`/etc/clone-spare.conf`, and feed-capture's `--spare-id`) |
+| Spare drive | SanDisk Ultra 64 GB, `SPARE_ID=97879b36` | SanDisk Ultra 32 GB, `SPARE_ID=f15fdaff` since its `-f` clone on 2026-11-28 (`/etc/clone-spare.conf` and `/etc/feed-capture/copy.conf`; pass it as feed-capture's `--spare-id`) |
 | LAN | Home: `.197` eth0, `.198` wlan0 | Home: `.155` eth0, `.156` wlan0; SF: to note on arrival |
 | Wi-Fi | `Google Wifi` (and `sf-wifi`, no longer needed) | `Google Wifi` and `sf-wifi` (password unverified until SF) |
 | PM US key, relay tokens | Its own | Its own, and the matching entries in the bot's config |
@@ -284,8 +284,8 @@ fresh install, not a clone of `pi`'s card (see above).
 
 ### Bring-up order
 
-How pi2 was built, and how any new Pi is built (pi2's values in parentheses). Steps 1–5, 6.1–6.2 and 7–9 were done
-on pi2 on 2026-11-28; 10–11 come before it leaves for SF, and 6.3–6.4 once it is there.
+How pi2 was built, and how any new Pi is built (pi2's values in parentheses). Steps 1–5, 6.1–6.2 and 7–10 were done
+on pi2 on 2026-11-28; 11 comes before it leaves for SF, and 6.3–6.4 once it is there.
 
 1. ✅ Install Raspberry Pi OS (Debian 13) on an endurance card (SanDisk Max Endurance or Samsung PRO Endurance),
    its hostname (`pi2`), both SSH keys (Imager settings in "Set up by hand"). Join the tailnet and **disable its
@@ -321,7 +321,7 @@ on pi2 on 2026-11-28; 10–11 come before it leaves for SF, and 6.3–6.4 once i
    1. ✅ Reachability from its address (step 3); for pi2, again from SF.
    2. ✅ Install without `--start`, with its own spare id: `FEED_CAPTURE_HOST=pi2 sh deploy.sh --spare-id=<8 hex>`
       (owner's OK). The id is the first 8 hex digits of the spare's PARTUUID, as in its `/etc/clone-spare.conf`
-      (pi2: `f305c1f0`). pmus-relay on the Pi must already carry the on-Pi timing probe (any pmus-relay from `6a1eaeb`
+      (pi2: `f15fdaff`). pmus-relay on the Pi must already carry the on-Pi timing probe (any pmus-relay from `6a1eaeb`
       on).
    3. The one-day measurement, once it is at its own site (for pi2, in SF): `ssh pi2 'sudo systemd-run
       --unit=feed-capture-measure --collect /opt/feed-capture/tools/measure/measure.sh 24'`. A day later, before any
@@ -344,7 +344,13 @@ on pi2 on 2026-11-28; 10–11 come before it leaves for SF, and 6.3–6.4 once i
    `vpn-selftest` all PASS, client files at `C:\Users\Byron\pi2-vpn-client\`. DuckDNS waits for SF.
 9. ✅ Prove the standby once: move alert-agent to `pi2` and back (below). A standby that has never run fails on the
    day it is needed. pi2: 2026-11-28, about 2 minutes on pi2, connected and clean, then back to `pi`.
-10. Clone its spare drive, then `sudo clone-spare --verify`.
+10. ✅ Clone its spare drive, then `sudo clone-spare --verify`. **The first clone onto a drive that already holds
+    an image needs `sudo clone-spare -f`**: without it, rpi-clone keeps the old partitions (pi2's spare came out
+    with a 5.8 GB root, 100% full, and still passed `--verify`; check `df` on it). `-f` writes a new random disk id,
+    so then: put the new id (`lsblk -o NAME,PARTUUID /dev/sda`) in `/etc/clone-spare.conf` and
+    `/etc/feed-capture/copy.conf`, and run `sudo clone-spare` once more so the spare carries them. Run it from a real
+    terminal (`ssh -t <pi> sudo clone-spare`): rpi-clone asks before writing, and the verify takes a few minutes
+    after the copy.
 11. Add its normal ranges to the table below once it has run a day.
 
 **The $0.05 place-and-cancel** (step 4.3, and from every new site). No script exists; it is three requests to the

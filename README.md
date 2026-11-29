@@ -28,7 +28,7 @@ This table is `pi`'s. pi2 is the same build; its own values are in [What differs
 | | |
 |---|---|
 | Hardware / OS | Raspberry Pi 5, 4 GB, Debian 13 (trixie), Samsung PRO Endurance 32 GB SD card (29 GB usable). Hostname `pi` |
-| Boot backup | A clone of the SD card on a SanDisk Ultra 64 GB in the USB reader, in a blue USB 3 port (disk id `97879b36`). Boot order SD → NVMe → USB, so it boots on its own if the card dies. See [Spare boot drive](#spare-boot-drive). The reader was replaced on 2026-11-28 (same model, Super Top SY-T18) after the old one lost the card on 2026-11-27 (`sda: detected capacity change ... to 0`). Nothing alerts on a missing spare: `sudo clone-spare --verify` now and then |
+| Boot backup | A clone of the SD card on a SanDisk Ultra 64 GB in the USB reader, in a blue USB 3 port (disk id `97879b36`). Boot order SD → NVMe → USB, so it boots on its own if the card dies. See [Spare boot drive](#spare-boot-drive). The reader was replaced on 2026-11-28 (same model, Super Top SY-T18) after the old one lost the card on 2026-11-27 (`sda: detected capacity change ... to 0`). pi-health now posts when the spare drive goes missing; whether its contents are current is still `sudo clone-spare --verify` |
 | SSH | `ssh pi` (over Tailscale, `pi.tailf0f0b7.ts.net`) or `ssh pi-local` (LAN, `pi.local`). User `byron`, keys only, no password login. Two keys are accepted: the desktop's (`~/.ssh/id_ed25519_pi`, comment `pi-homeserver`, no passphrase) and the Mac's. With the desktop off, the Mac is the only way in |
 | Addresses | At home (Washington, near Portland): LAN `192.168.1.197` on eth0 (wlan0 `.198` also up as a backup). These change at every site; Tailscale `100.67.30.77` never does |
 | DNS | Tailscale MagicDNS (`100.100.100.100`), which forwards to the router (`192.168.1.1` at home) |
@@ -57,7 +57,7 @@ pmus-relay also holds two Pi-wide tools in `deploy/pi/`: `net-watchdog` (+ its t
 
 `pi-health.timer`, from the `pi-health` repo, checks every 2 minutes that each service is actually working, not just
 running: enabled units that are down, failed units (timer jobs included), crashes, bursts of error lines, DNS, the
-clock, Tailscale, the SD card, feed-capture's heartbeat and weekly copy, and both legs of an order: the round
+clock, Tailscale, the SD card, the spare boot drive being attached, feed-capture's heartbeat and weekly copy, and both legs of an order: the round
 trip to the VPS (and whether Tailscale goes direct) and a PM US request, each against the Pi's own 7-day normal. It posts **one** line to #info when a
 problem starts, naming the Pi, and nothing while it lasts or when it clears. A Pi that is off or offline cannot
 post; the bot alerts on that, because both Pis' relays stop answering. Its README lists every check.

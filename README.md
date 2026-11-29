@@ -28,7 +28,7 @@ This table is `pi`'s. pi2 is the same build; its own values are in [What differs
 | | |
 |---|---|
 | Hardware / OS | Raspberry Pi 5, 4 GB, Debian 13 (trixie), Samsung PRO Endurance 32 GB SD card (29 GB usable). Hostname `pi` |
-| Boot backup | A clone of the SD card on a SanDisk Ultra 64 GB in the USB reader, in a blue USB 3 port (disk id `97879b36`). Boot order SD → NVMe → USB, so it boots on its own if the card dies. See [Spare boot drive](#spare-boot-drive) |
+| Boot backup | A clone of the SD card on a SanDisk Ultra 64 GB in the USB reader, in a blue USB 3 port (disk id `97879b36`). Boot order SD → NVMe → USB, so it boots on its own if the card dies. See [Spare boot drive](#spare-boot-drive). The reader was replaced on 2026-11-28 (same model, Super Top SY-T18) after the old one lost the card on 2026-11-27 (`sda: detected capacity change ... to 0`). Nothing alerts on a missing spare: `sudo clone-spare --verify` now and then |
 | SSH | `ssh pi` (over Tailscale, `pi.tailf0f0b7.ts.net`) or `ssh pi-local` (LAN, `pi.local`). User `byron`, keys only, no password login. Two keys are accepted: the desktop's (`~/.ssh/id_ed25519_pi`, comment `pi-homeserver`, no passphrase) and the Mac's. With the desktop off, the Mac is the only way in |
 | Addresses | At home (Washington, near Portland): LAN `192.168.1.197` on eth0 (wlan0 `.198` also up as a backup). These change at every site; Tailscale `100.67.30.77` never does |
 | DNS | Tailscale MagicDNS (`100.100.100.100`), which forwards to the router (`192.168.1.1` at home) |

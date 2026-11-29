@@ -239,6 +239,31 @@ All root-only (or readable by the one service user). The spare boot drive holds 
 | `/etc/NetworkManager/system-connections/` | Wi-Fi passwords |
 | `/var/lib/tailscale/`, `/etc/ssh/ssh_host_*` | The Pi's Tailscale identity and SSH host keys |
 
+None of it is encrypted: whoever has the card or the spare can read all of it. The cards hold no Kalshi key, and
+the VPS pull key only runs `agent_pull.sh`, which reads bot logs and gives no shell. pi2's alert-agent env and SX
+Bet key were copied from `pi`, so those tokens are the same on both Pis.
+
+### If a card or a spare is lost
+
+Most urgent first. Where a token is shared, put the new one on the other Pi too.
+
+1. **Tailscale:** remove the machine in the admin console. This takes effect at once, and stops a copy of the card
+   from joining the tailnet as that Pi, which the bot would trust as a relay. The bot fails over to the other Pi.
+2. **PM US:** delete that Pi's API key. Each Pi has its own key.
+3. **GitHub:** revoke the alert-agent token. It can push to `master` on `sports-trader`, `pmus-relay` and
+   `changelog-watch`. Read the recent commits on each before the next deploy.
+4. **Claude and Discord:** revoke the Claude login and reset the Discord bot token. Delete and remake the webhooks
+   in the table above.
+5. **VPS:** delete that Pi's line from `~/.ssh/authorized_keys` (`alert-agent` for `pi`, `alert-agent-pi2` for
+   pi2).
+6. **VPN:** delete that Pi's Cloudflare tunnel and regenerate its DuckDNS token. Make new VPN secrets and client
+   files.
+7. **SX Bet key, relay tokens and Wi-Fi passwords:** replace them. Change a Wi-Fi password only if someone could
+   get within range of that network.
+
+Rebuild the Pi with "Bring-up order" below. A spare that wasn't lost can boot it, but it holds the old secrets,
+so replace each of them.
+
 ## Spare boot drive
 
 The USB drive is a clone of the SD card, refreshed by hand with `sudo clone-spare` after every change to the Pi

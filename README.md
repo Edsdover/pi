@@ -88,7 +88,7 @@ capped at 800 MB and run at lower CPU/IO weight than the relay.
 | `tailscaled` | Tailscale: SSH, VPS ↔ Pi relay traffic, MagicDNS |
 | `chrony` + `chrony-wait` | Clock. Replaces `systemd-timesyncd`. pmus-relay waits for the clock to sync before it starts, because PM US rejects signatures more than 30 s off and the Pi has no RTC battery |
 | `ufw` | Firewall |
-| `NetworkManager` | Ethernet first (route metric 100); saved Wi-Fi carries traffic only when the cable is out (metric 600). `Google Wifi` (home) on both Pis; `sf-wifi` (password not yet verified) on `pi` and still to add on pi2, which goes to SF. On Wi-Fi alone the relay and the Cloudflare VPN path work; the direct VPN ways in, UPnP and `vpn-qos` assume eth0 |
+| `NetworkManager` | Ethernet first (route metric 100); saved Wi-Fi carries traffic only when the cable is out (metric 600). `Google Wifi` (home) and `sf-wifi` (password not yet verified) on both Pis; pi2 is the one that needs `sf-wifi`. On Wi-Fi alone the relay and the Cloudflare VPN path work; the direct VPN ways in, UPnP and `vpn-qos` assume eth0 |
 | `unattended-upgrades` | Security updates, plus cloudflared from Cloudflare's apt repo |
 | `ssh`, `avahi-daemon`, `cron`, `bluetooth`, `cloud-init` | Stock Raspberry Pi OS / Debian. Nothing of ours uses bluetooth or cron |
 
@@ -277,7 +277,7 @@ fresh install, not a clone of `pi`'s card (see above).
 | Card | Samsung PRO Endurance 32 GB | SanDisk Max Endurance 32 GB |
 | Spare drive | SanDisk Ultra 64 GB, `SPARE_ID=97879b36` | SanDisk Ultra 32 GB, `SPARE_ID=f305c1f0` (`/etc/clone-spare.conf`, and feed-capture's `--spare-id`) |
 | LAN | Home: `.197` eth0, `.198` wlan0 | Home: `.155` eth0, `.156` wlan0; SF: to note on arrival |
-| Wi-Fi | `Google Wifi` (and `sf-wifi`, no longer needed) | `Google Wifi`; `sf-wifi` to add before the move |
+| Wi-Fi | `Google Wifi` (and `sf-wifi`, no longer needed) | `Google Wifi` and `sf-wifi` (password unverified until SF) |
 | PM US key, relay tokens | Its own | Its own, and the matching entries in the bot's config |
 | `net-watchdog`'s second peer | `pi2`, once they are at different sites | `pi`, likewise |
 | VPN | Tunnel `pi-static`, `static.edwindover.com`, `NAME=Pi`, its DuckDNS name; `UP_MBIT` to measure at home if the direct ways in open | Tunnel `pi2-static`, `static2.edwindover.com`, `NAME=Pi2`; DuckDNS name and `UP_MBIT` in SF |
@@ -377,7 +377,10 @@ For about three weeks both Pis share one home line and one public IP. What that 
   direct ways in are opened on this router, only `pi` gets the 443 mapping and only `pi` sets `UP_MBIT` (it stays
   here): two Pis each shaping one uplink to just under its rate would let the router queue again. pi2 keeps
   `UP_MBIT` empty until it is measured in SF.
-- **On the LAN:** a DHCP reservation for each Pi, and `ssh pi2-local` (`pi2.local`) beside `pi-local`.
+- **On the LAN:** `ssh pi2-local` (`pi2.local`) beside `pi-local`. No DHCP reservation is needed: Tailscale and the
+  `.local` names find each Pi whatever its LAN address. A Pi needs one only when the router forwards a port to it
+  (the VPN's direct ways in), so `pi` gets one if those are ever opened here (Google Home app, Wi-Fi, Network
+  settings, Advanced networking, DHCP IP reservations), and pi2 its SF router's equivalent.
 - **Both have the DNS fix** in "Set up by hand", or a router blip can cut fenced services off DNS again.
 
 ### Moving day for pi2
@@ -385,7 +388,8 @@ For about three weeks both Pis share one home line and one public IP. What that 
 Before it leaves:
 
 0. Bring-up steps 5–11 done: everything installed, the alert-agent standby proven, the spare cloned.
-1. Save `sf-wifi` on pi2 ("Set up by hand"), so it has a Wi-Fi backup in SF.
+1. ✅ Save `sf-wifi` on pi2 ("Set up by hand"), so it has a Wi-Fi backup in SF. Done 2026-11-28, copied from `pi`;
+   the password is still unverified.
 2. Nothing to move: alert-agent, feed-relay and feed-capture all stay on `pi`.
 3. `sudo clone-spare --verify` on pi2 (re-clone if it is stale), then shut it down with `sudo poweroff` (the one
    time it is right: someone is there to unplug it). Unplug it. The bot loses only its backup: it warns that pi2's

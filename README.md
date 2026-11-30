@@ -309,8 +309,8 @@ fresh install, not a clone of `pi`'s card (see above).
 
 ### Bring-up order
 
-How pi2 was built, and how any new Pi is built (pi2's values in parentheses). Steps 1–5, 6.1–6.2 and 7–10 were done
-on pi2 on 2026-11-28; 11 comes before it leaves for SF, and 6.3–6.4 once it is there.
+How pi2 was built, and how any new Pi is built (pi2's values in parentheses). Steps 1–5, 6.1–6.2 and 7–11 were done
+on pi2 on 2026-11-28 and 29; 6.3–6.4 come once it is in SF.
 
 1. ✅ Install Raspberry Pi OS (Debian 13) on an endurance card (SanDisk Max Endurance or Samsung PRO Endurance),
    its hostname (`pi2`), both SSH keys (Imager settings in "Set up by hand"). Join the tailnet and **disable its
@@ -376,7 +376,8 @@ on pi2 on 2026-11-28; 11 comes before it leaves for SF, and 6.3–6.4 once it is
     `/etc/feed-capture/copy.conf`, and run `sudo clone-spare` once more so the spare carries them. Run it from a real
     terminal (`ssh -t <pi> sudo clone-spare`): rpi-clone asks before writing, and the verify takes a few minutes
     after the copy.
-11. Add its normal ranges to the table below once it has run a day.
+11. ✅ Add its normal ranges to the table below once it has run a day (pi2: 2026-11-29). Measure them again once
+    its workload changes (pi2: in SF, a day after feed-relay and feed-capture start).
 
 **The $0.05 place-and-cancel** (step 4.3, and from every new site). No script exists; it is three requests to the
 relay from the VPS with that relay's token, each answered with `venue_status`:
@@ -418,7 +419,7 @@ For about three weeks both Pis share one home line and one public IP. What that 
 
 Before it leaves:
 
-0. Bring-up steps 5–11 done: everything installed, the alert-agent standby proven, the spare cloned.
+0. ✅ Bring-up steps 5–11 done: everything installed, the alert-agent standby proven, the spare cloned.
 1. ✅ Save `sf-wifi` on pi2 ("Set up by hand"), so it has a Wi-Fi backup in SF. Done 2026-11-28, copied from `pi`;
    the password is still unverified.
 2. Nothing to move: alert-agent, feed-relay and feed-capture all stay on `pi`.
@@ -482,6 +483,7 @@ not be re-proven unless the setup behind them changes. Repeat the relevant ones 
 | Wi-Fi only, then the cable back | Stayed up on Wi-Fi; went back to Ethernet, Tailscale back to a direct path |
 | Relay failover and fail-back between `pi` and the desktop (2026-11-01) | Bot failed over and back; neither dead-man switch fired |
 | Memory caps (2026-11-04) | Every `MemoryMax` checked against real use after `cgroup_enable=memory` |
+| Ethernet pulled for 16 s on pi2 (2026-11-29) | Wi-Fi took over the same second, back on Ethernet 2 s after the cable returned; no heartbeat missed, nothing in the bot's log |
 | Relay failover and fail-back between `pi` and `pi2` (2026-11-28, `pi`'s relay stopped 4 minutes) | Failover to pi2 after 3 missed beats (76 s), 31 s hold; pi2 carried 4 real orders; fail-back after 302 s healthy, 30 s hold. No dead-man fire, no cancels |
 
 ## Performance checks
@@ -492,17 +494,21 @@ pile up over the uptime and mean little on their own.
 
 ### Normal ranges
 
-Measured 2026-11-22. Update them when the Pi's workload changes.
+Update them when a Pi's workload changes. `pi` was measured 2026-11-22 with everything running. pi2 was measured
+2026-11-29 at home with only pmus-relay (standby) and the VPN running, so its numbers are a floor: expect them
+near `pi`'s once feed-relay and feed-capture start in SF, and measure again then.
 
-| Measure | Normal | Investigate |
-|---|---|---|
-| Established TCP connections (whole Pi) | 8–25 | > 50 |
-| TIME-WAIT (whole Pi) | 0–15 | > 100 |
-| SYN-SENT (half-open) at any moment | 0–2 | > 10 in several snapshots in a row |
-| New outbound connections per minute | ~13, ~60 with feed-capture running | > 300 |
-| SYN retransmits per minute | 0 on a healthy network | > 30 while the network is healthy |
-| CLOSE-WAIT per service | 0–6 | growing hour after hour |
-| Memory: feed-relay / pmus-relay / alert-agent / feed-capture | ~60 MB / ~40 MB / 450–650 MB / ~70 MB (peak 133 MB, 2026-11-23) | climbing between checks |
+| Measure | `pi` | pi2 (relay + VPN only) | Investigate |
+|---|---|---|---|
+| Established TCP connections (whole Pi) | 8–25 | 5 | > 50 |
+| TIME-WAIT (whole Pi) | 0–15 | 0–1 | > 100 |
+| SYN-SENT (half-open) at any moment | 0–2 | 0 | > 10 in several snapshots in a row |
+| New outbound connections per minute | ~13, ~60 with feed-capture running | under 1 (2 in 5 minutes) | > 300 |
+| SYN retransmits per minute | 0 on a healthy network | 0 | > 30 while the network is healthy |
+| CLOSE-WAIT per service | 0–6 | 1 (pmus-relay) | growing hour after hour |
+| Memory: feed-relay / pmus-relay / alert-agent / feed-capture | ~60 MB / ~40 MB / 450–650 MB / ~70 MB (peak 133 MB, 2026-11-23) | — / ~35 MB (peak 39 MB) / — / — | climbing between checks |
+| Memory: tailscaled / cloudflared / xray / hysteria | | ~67 / ~21 / ~9 / ~5 MB | climbing between checks |
+| Round trip to the VPS / one PM US request (`pi-health --latency`, 7-day normal) | 170 ms / 104 ms | 169 ms / 110 ms (home) | pi-health posts after 30 slow minutes |
 
 ### Network load: snapshot plus a 60 s sample
 

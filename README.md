@@ -33,7 +33,7 @@ This table is `pi`'s. pi2 is the same build; its own values are in [What differs
 | Addresses | At home (Washington, near Portland): LAN `192.168.1.197` on eth0 (wlan0 `.198` also up as a backup). These change at every site; Tailscale `100.67.30.77` never does |
 | DNS | Tailscale MagicDNS (`100.100.100.100`), which forwards to the router (`192.168.1.1` at home) |
 | Firewall | `ufw`. Relay ports 8790/8791 are open only to the trading VPS (`100.119.195.5`) over Tailscale. SSH is open on Tailscale and the LAN. UDP 41641 is open for direct Tailscale connections. Full list in "Set up by hand" |
-| Recovering on its own | Boots on power restore. The hardware watchdog reboots it after a 1-minute hang. `net-watchdog` reboots it after 15 minutes with no internet and no Tailscale. Debian's security updates and cloudflared install unattended; nothing reboots for them. **Everything else is by hand**, the Raspberry Pi kernel, firmware and bootloader package and Tailscale included (see `unattended-upgrades` below) |
+| Recovering on its own | Boots on power restore. The hardware watchdog reboots it after a 1-minute hang. `net-watchdog` reboots it after 15 minutes with no internet and no Tailscale. `wifi-keeper` brings the Wi-Fi backup back if NetworkManager gives up on it. Debian's security updates and cloudflared install unattended; nothing reboots for them. **Everything else is by hand**, the Raspberry Pi kernel, firmware and bootloader package and Tailscale included (see `unattended-upgrades` below) |
 | Restarting it remotely | **`sudo reboot`, never `sudo poweroff`.** A Pi that is powered off stays off until someone unplugs it and plugs it back in |
 | Clock | No RTC battery. After a boot with no network the clock starts at 2026-10-31 (the last time saved before chrony replaced timesyncd) until chrony syncs, so the first log lines of such a boot carry that date. Harmless: pmus-relay waits for the sync |
 
@@ -51,7 +51,7 @@ Each is its own git repo. Each repo's README has the details and current status.
 | `changelog-watch` (timer) | Pulls venue API changelogs twice a day and writes diffs to an outbox for alert-agent | A few HTTPS fetches twice a day | 128 MB |
 | `feed-capture` (+ `feed-capture-copy.timer`) | Game-state recorder (Kalshi, ESPN, NCAA, Polymarket), taking over from the desktop recorder. The timer copies closed days to the boot-backup drive each Sunday. See its README for rollout status | Outbound only, pooled HTTPS plus 2 websockets, about 7.3 GB/day in. LAN and Tailscale blocked | 300 MB, 25% of a core, 64 tasks (set from `pi`'s measurement, 2026-11-24) |
 
-pmus-relay also holds two Pi-wide tools in `deploy/pi/`: `net-watchdog` (+ its timer) and `clone-spare`.
+pmus-relay also holds three Pi-wide tools in `deploy/pi/`: `net-watchdog` and `wifi-keeper` (each + its timer) and `clone-spare`.
 
 ### Health: `pi-health`
 
@@ -155,7 +155,8 @@ All of them restart a service that is already running, so it picks up the new co
   `100.100.100.100`. If it ever happens anyway, `pi-health` posts it, and
   `sudo tailscale set --accept-dns=false && sudo tailscale set --accept-dns=true` puts it back.
 - Packages: `git`, `rsync`, `curl`, `python3-venv`, `miniupnpc`. `rpi-clone` in `/usr/local/sbin`.
-- `net-watchdog` (+ service and timer) and `clone-spare`, installed by hand from `pmus-relay/deploy/pi/`, and
+- `net-watchdog` and `wifi-keeper` (each + service and timer) and `clone-spare`, installed by hand from
+  `pmus-relay/deploy/pi/` (both Pis have `wifi-keeper` since 2026-12-10), and
   `/etc/clone-spare.conf` with this Pi's spare drive id (`SPARE_ID=97879b36` here).
 - `net-watchdog`'s Tailscale peers: by default it `tailscale ping`s `sports-trader-vps` and `gamer1` (the
   desktop), and any one answering counts as Tailscale working. Nothing to change while the VPS answers; a peer
@@ -292,7 +293,7 @@ fresh install, not a clone of `pi`'s card (see above).
 | `pi-health` | Runs | Runs (since 2026-11-28): posts to #info only when a problem starts, independent of alert-agent |
 | `alert-agent` + `changelog-watch` | Run | Installed (Bring-up step 7) and kept current, stopped and disabled. One Discord bot: two running agents would both answer every alert. See "Moving alert-agent" |
 | `pi-vpn` | Its own exit. Today only the Cloudflare entries: 443 closed in `ufw`, `UP_MBIT` empty, `vpn-upnp` off. If the direct ways in are opened at home, they open on `pi` (pi-vpn README, moving-day checklist steps 1–9, on the home router) | Its own exit (Bring-up step 8), tunnel, hostname, DuckDNS name and secrets, entries named `Pi2-…`. Clients import both (pi-vpn README, "Two Pis") |
-| `net-watchdog`, `clone-spare`, the setup in "Set up by hand" | Same | Same |
+| `net-watchdog`, `wifi-keeper`, `clone-spare`, the setup in "Set up by hand" | Same | Same |
 
 ### What differs per Pi
 

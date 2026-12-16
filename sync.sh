@@ -5,10 +5,17 @@
 #   sh sync.sh status [--no-fetch]   one line per repo: what exists only on this machine, and what it lacks
 #   sh sync.sh clone                 clone every repo missing here, then set each one up
 #
+# Exits 1 if any line of status is not ok, or any clone failed (named at the end).
 # Plain POSIX sh: runs in Git Bash on Windows and in the Mac's sh.
 
 here=$(cd "$(dirname "$0")" && pwd)
-gh="https://Edsdover@github.com/Edsdover"   # keep "Edsdover@": the Windows credential manager hangs without it
+# Clone the rest the way this repo was cloned: over SSH on the Mac (it has no HTTPS credential for GitHub), over
+# HTTPS on the desktop, where the URL keeps "Edsdover@" (the Windows credential manager hangs without it).
+origin=$(git -C "$here" remote get-url origin 2>/dev/null)
+case $origin in
+    */pi.git|*/pi) gh=${origin%/pi*} ;;
+    *)             gh="https://Edsdover@github.com/Edsdover" ;;
+esac
 
 # <folder, relative to this one> <GitHub repo>
 repos='
@@ -65,18 +72,27 @@ clone_one() {
     dir=$1; name=$2; path="$here/$dir"
     if ! is_repo "$path"; then
         echo "== cloning $name into $dir"
-        git clone "$gh/$name.git" "$path" || { bad=1; return; }
+        git clone "$gh/$name.git" "$path" || { bad=1; failed="$failed $name"; return; }
     fi
     git -C "$path" config pull.ff only    # a divergent pull refuses instead of opening a merge
     [ "$name" = sports-trader ] && git -C "$path" config core.hooksPath scripts/hooks   # its pre-push tests
 }
 
+# Runs "$1 <folder> <repo>" for every repo. A here-document, not a pipe, so the loop runs in this shell and 'bad'
+# survives it.
+each() {
+    while read -r dir name; do [ -n "$dir" ] && "$1" "$dir" "$name"; done <<EOF
+$repos
+EOF
+}
+
 cmd=${1:-status}; fetch=1; [ "${2:-}" = --no-fetch ] && fetch=0
-bad=0
+bad=0; failed=''
 case $cmd in
-    status) echo "$repos" | while read -r dir name; do [ -n "$dir" ] && status_one "$dir" "$name"; done ;;
-    clone)  echo "$repos" | while read -r dir name; do [ -n "$dir" ] && clone_one "$dir" "$name"; done
-            echo "Next: each repo's venv, then the secrets this machine needs (README)." ;;
-    *)      sed -n '4,6p' "$0"; exit 2 ;;
+    status) each status_one ;;
+    clone)  each clone_one
+            if [ "$bad" = 0 ]; then echo "Next: each repo's venv, then the secrets this machine needs (README)."
+            else echo "FAILED to clone:$failed (git's error above). Fix that and run it again." >&2; fi ;;
+    *)      sed -n '4,8p' "$0"; exit 2 ;;
 esac
-exit 0
+exit $bad

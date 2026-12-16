@@ -181,8 +181,8 @@ All of them restart a service that is already running, so it picks up the new co
 
 This folder is a git repo of its own (GitHub `Edsdover/pi`). It holds only this README, `sync.sh` and its
 `.gitignore`, which leaves out every subfolder, so each repo above stays separate. This folder plus `sports-trader`
-beside it are everything the bot and the Pis are built from. The other folders in `KalshiTrader\` hold analysis
-data and retired work, and nothing runs from them.
+beside it are everything the bot and the Pis are built from. The other folders in the desktop's `KalshiTrader\`
+hold analysis data and retired work, and nothing runs from them.
 
 The owner works from the Windows desktop and from the Mac laptop. From early 2027 that is the laptop only, while
 travelling. GitHub is the only thing that moves code between the two machines. **Before leaving one machine, and
@@ -196,14 +196,22 @@ It prints one line per repo, `sports-trader` included. A line that is not `ok` n
 machine: uncommitted or untracked files, commits on no GitHub branch, a stash, a half-finished merge, or a worktree
 (with its own uncommitted files, which the main folder can't see). It also names what this machine hasn't pulled
 from GitHub. Push or pull until every line reads `ok`. Git-ignored files (secrets, data, venvs) are machine-only on
-purpose and are not checked.
+purpose and are not checked. It exits 1 unless every line is `ok`.
 
-**A new machine** (the same layout: `~/code/KalshiTrader/{pi,sports-trader}` on the Mac,
-`C:\Users\Byron\code\KalshiTrader\...` on the desktop):
+**A new machine.** What matters is `pi` and `sports-trader` side by side; the folder above them differs:
+`C:\Users\Byron\code\KalshiTrader\` on the desktop, `~/code/Trader/` on the Mac.
 
-1. `git clone https://Edsdover@github.com/Edsdover/pi.git <that path>/pi`, then `sh sync.sh clone` in it. That
-   clones the rest, sets `pull.ff only` in each repo (a divergent pull refuses instead of starting a merge), and
-   turns on `sports-trader`'s pre-push tests.
+1. Clone this repo into `<that folder>/pi`, then run `sh sync.sh clone` in it. That clones the rest, sets
+   `pull.ff only` in each repo (a divergent pull refuses instead of starting a merge), and turns on
+   `sports-trader`'s pre-push tests. It clones each repo the same way this one was cloned, so pick the URL the
+   machine can use:
+   - the desktop: `https://Edsdover@github.com/Edsdover/pi.git` (keep `Edsdover@`: the Windows credential manager
+     hangs without it);
+   - the Mac: `git@github.com:Edsdover/pi.git`. It has no HTTPS credential for GitHub, so an HTTPS clone fails
+     there.
+
+   A clone that fails is named at the end and the script exits 1. Run `sh sync.sh status` afterwards anyway: every
+   line should read `ok`.
 2. Each repo's venv, built in place as its README says. A venv records its own path, so it never moves between
    machines or folders.
 3. **Secrets, by hand, never through GitHub.** Use a password manager or `scp` over Tailscale, and copy only what
@@ -212,18 +220,20 @@ purpose and are not checked.
    - `feed-relay/.env`, `alert-agent/env`. Nothing needs `pmus-relay/.env` off the Pis: the desktop's standby relay
      retired on 2026-11-23 and its PM US key was deleted on 2026-11-28;
    - SSH: each machine uses its own key. The Pis already accept both the desktop's and the Mac's. The VPS
-     (`trader@51.120.122.61`) must accept the machine's key too, and `~/.ssh/config` needs `pi`, `pi-local`,
-     `pi2`, `pi2-local` and the VPS (the desktop and the Mac have them all).
+     (`trader@51.120.122.61`) must accept the machine's key too, and `~/.ssh/config` needs `pi`, `pi2` and the VPS.
+     `pi-local` and `pi2-local` (the Pis' LAN names) are optional: nothing uses them, and they matter only on the
+     same LAN as that Pi with Tailscale down. The desktop has all five; the Mac has all but `pi-local`.
 4. **Claude Code's memory** is not in any repo. It lives in `~/.claude/projects/<the repo's path, with every
-   \ / : turned into ->/memory/` (on the desktop: `C--Users-Byron-code-KalshiTrader-sports-trader`). When the
-   work moves to the other machine for good, copy each repo's memory folder across and rename it to that
-   machine's path. Until then, memories written on one machine are missing on the other.
+   \ / : turned into ->/memory/` (on the desktop `C--Users-Byron-code-KalshiTrader-sports-trader`, on the Mac
+   `-Users-<user>-code-Trader-sports-trader`). When the work moves to the other machine for good, copy each repo's
+   memory folder across and rename it to that machine's path. Until then, memories written on one machine are
+   missing on the other.
 5. **Data is not synced.** The capture's history is on the Pis (`feed-capture/tools/pull.sh`). VPS logs are pulled
    when needed (sports-trader CLAUDE.md, "Deploying to the VPS").
 
-**On the laptop's first sync:** its old clones predate this layout. Check each for its own unpushed work before
-cloning fresh (`git status` and `git log --branches --not --remotes --oneline` in each), because it has committed
-on its own before.
+**The Mac** was set up this way on 2026-12-15, in `~/code/Trader`. Any older clone on it predates this layout and
+may hold commits of its own: check it for unpushed work (`git status` and
+`git log --branches --not --remotes --oneline`) before deleting it.
 
 ## Secrets on the Pi
 

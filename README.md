@@ -273,6 +273,9 @@ The USB drive is a clone of the SD card, refreshed by hand with `sudo clone-spar
 a timer: an automatic clone would copy a quietly broken card onto the backup. The pmus-relay README has the details.
 
 - A stale spare is dangerous: it boots healthy with old settings, and the bot fails over to it.
+- **On `pi` until about 2026-12-29**, stop `apisports-capture` around the clone: it writes under `/opt`, which the
+  verify compares. Once the capture is removed, clone again, or the spare keeps it and its key.
+  `ssh -t pi "sudo systemctl stop apisports-capture; sudo clone-spare; sudo systemctl start apisports-capture"`
 - It holds every secret above. Store it like a key, and rotate everything if it is lost.
 - **Never run the main card and the spare at once, and never use a clone of this card as the second Pi.** They
   share one Tailscale identity, one Discord bot, one set of relay tokens and SSH host keys.
@@ -280,13 +283,13 @@ a timer: an automatic clone would copy a quietly broken card onto the backup. Th
 ## Two Pis
 
 Two Pis at two locations, so that either can cover for the other. `pi` stays at home (Washington, near Portland).
-`pi2` (set up 2026-11-28) goes to San Francisco around 2026-12-18; until then both sit on the same home line, so a
+`pi2` (set up 2026-11-28) goes to San Francisco on 2026-12-16; until then both sit on the same home line, so a
 home outage still takes out both. pi2 runs the same setup with its own identity and a few settings changed. It is a
 fresh install, not a clone of `pi`'s card (see above).
 
 ### What each service does on each Pi
 
-| Service | `pi` (home) | `pi2` (San Francisco from ~2026-12-18) |
+| Service | `pi` (home) | `pi2` (leaves for San Francisco 2026-12-16) |
 |---|---|---|
 | `pmus-relay` | Primary relay: `PMUS_RELAY_URL`, `PMUS_RELAY_NAME=pi` | Backup relay since 2026-11-28: `PMUS_RELAY_BACKUP_URL`, `PMUS_RELAY_BACKUP_NAME=pi2` (it took the retired desktop's slot). The bot heartbeats both, writes through one, and tells each its role, so the standby's dead-man switch holds fire (`sports-trader/docs/PMUS_RELAY_SPEC.md` §12). Its own PM US key and token |
 | `feed-relay` | Runs | Installed but stopped (Bring-up step 5) until it is in SF; then runs all the time too, with `FEED_RELAY_POLL_PHASE=0.5` so its polls fall between `pi`'s. The bot reads both and keeps the first copy of each state (its SPEC §4a) |
@@ -395,9 +398,9 @@ relay from the VPS with that relay's token, each answered with `venue_status`:
 **Never send that relay a heartbeat by hand:** it arms the dead-man switch, which cancels every open order on the
 account (the bot's too) 5 minutes later. And never an unscoped cancel-all while the bot has orders resting.
 
-### While both Pis are here (2026-11-28 to pi2's move, about 2026-12-18)
+### While both Pis are here (2026-11-28 to pi2's move, 2026-12-16)
 
-For about three weeks both Pis share one home line and one public IP. What that changes:
+For those weeks both Pis share one home line and one public IP. What that changes:
 
 - **feed-relay and feed-capture stay stopped on pi2.** Two copies from one address only double each site's polls
   from that address (three for feed-capture's feeds while the desktop recorder still runs), and add no cover: one
@@ -425,7 +428,8 @@ Before it leaves:
 1. ✅ Save `sf-wifi` on pi2 ("Set up by hand"), so it has a Wi-Fi backup in SF. Done 2026-11-28, copied from `pi`;
    the password is still unverified.
 2. Nothing to move: alert-agent, feed-relay and feed-capture all stay on `pi`.
-3. `sudo clone-spare --verify` on pi2 (re-clone if it is stale), then shut it down with `sudo poweroff` (the one
+3. `sudo clone-spare` on pi2 after its last deploy (feed-relay `2e64f2e` on 2026-12-15, still stopped), then shut it
+   down with `ssh pi2 sudo poweroff`, from the Mac if the desktop is already off (the one
    time it is right: someone is there to unplug it). Unplug it. The bot loses only its backup: it warns that pi2's
    heartbeat is failing, and `pi` carries every order alone until pi2 is back. pi2 keeps its Tailscale address, so
    nothing in the bot changes. Take the USB reader with the spare out for the trip and pack it separately; it holds

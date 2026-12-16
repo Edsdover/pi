@@ -239,6 +239,7 @@ All root-only (or readable by the one service user). The spare boot drive holds 
 | `/etc/pi-vpn/`, `/etc/cloudflared/`, `/etc/hysteria/` | VPN secrets, DuckDNS token, tunnel credentials, Hysteria key |
 | `/etc/NetworkManager/system-connections/` | Wi-Fi passwords |
 | `/var/lib/tailscale/`, `/etc/ssh/ssh_host_*` | The Pi's Tailscale identity and SSH host keys |
+| `/opt/apisports-capture/sports-trader/.env` (`pi` only, until about 2026-12-29) | The bot's API-Sports key, for a temporary capture, `apisports-capture.service` (sports-trader `docs/CANDIDATE_DATA_FEEDS.md` §10.3). Never on both Pis: the daily calls belong to the key |
 
 None of it is encrypted: whoever has the card or the spare can read all of it. The cards hold no Kalshi key, and
 the VPS pull key only runs `agent_pull.sh`, which reads bot logs and gives no shell. pi2's alert-agent env and SX
@@ -259,7 +260,7 @@ Most urgent first. Where a token is shared, put the new one on the other Pi too.
    pi2).
 6. **VPN:** delete that Pi's Cloudflare tunnel and regenerate its DuckDNS token. Make new VPN secrets and client
    files.
-7. **SX Bet key, relay tokens and Wi-Fi passwords:** replace them. Change a Wi-Fi password only if someone could
+7. **SX Bet key, API-Sports key, relay tokens and Wi-Fi passwords:** replace them. Change a Wi-Fi password only if someone could
    get within range of that network.
 
 Rebuild the Pi with "Bring-up order" below. A spare that wasn't lost can boot it, but it holds the old secrets,

@@ -465,6 +465,8 @@ In SF:
    If it is refused, the bot needs no change: it marks a relay unusable on its first geo-refused write
    (PMUS_RELAY_SPEC §12.4), and `pi` carries alone. But `pi` then has no backup until it is resolved, and if `pi`
    fails before this check, the first order sent through pi2 is the one that finds out. Take it to the owner.
+   ✅ 2026-12-17 21:49 UTC (owner OK): from SF, placed through pi2 (200, `ECV90HY016TG`, rested), canceled by id
+   (200), 0 open after; scoped cancel-all not used. California works for this account.
 6. Bring-up step 3's checks from the SF address. Then feed-relay with `FEED_RELAY_POLL_PHASE=0.5` (`ssh pi2 'sudo
    systemctl enable --now feed-relay'`, after the bot's `relay.pis` entry of Bring-up step 5), and feed-capture's
    measurement and start (Bring-up step 6).

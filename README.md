@@ -311,8 +311,8 @@ fresh install, not a clone of `pi`'s card (see above).
 | Service | `pi` (home) | `pi2` (leaves for San Francisco 2026-12-16) |
 |---|---|---|
 | `pmus-relay` | Primary relay: `PMUS_RELAY_URL`, `PMUS_RELAY_NAME=pi` | Backup relay since 2026-11-28: `PMUS_RELAY_BACKUP_URL`, `PMUS_RELAY_BACKUP_NAME=pi2` (it took the retired desktop's slot). The bot heartbeats both, writes through one, and tells each its role, so the standby's dead-man switch holds fire (`sports-trader/docs/PMUS_RELAY_SPEC.md` §12). Its own PM US key and token |
-| `feed-relay` | Runs | Installed but stopped (Bring-up step 5) until it is in SF; then runs all the time too, with `FEED_RELAY_POLL_PHASE=0.5` so its polls fall between `pi`'s. The bot reads both and keeps the first copy of each state (its SPEC §4a) |
-| `feed-capture` | Runs | Installed but stopped (Bring-up step 6) until it is in SF and measured there (its README, "Two Pis") |
+| `feed-relay` | Runs | Runs since 2026-12-17 (in SF), with `FEED_RELAY_POLL_PHASE=0.5` in its `/etc/feed-relay/env` so its polls fall between `pi`'s. The bot reads it once `FEED_RELAY_PI2_TOKEN` is in the VPS `.env` and the bot has restarted. The bot reads both and keeps the first copy of each state (its SPEC §4a) |
+| `feed-capture` | Runs | Installed but stopped (Bring-up step 6). In SF, its one-day measurement runs 2026-12-17 22:00 to 12-18 22:00 UTC; it starts only after that is analysed (its README, "Two Pis") |
 | `pi-health` | Runs | Runs (since 2026-11-28): posts to #info only when a problem starts, independent of alert-agent |
 | `alert-agent` + `changelog-watch` | Run | Installed (Bring-up step 7) and kept current, stopped and disabled. One Discord bot: two running agents would both answer every alert. See "Moving alert-agent" |
 | `pi-vpn` | Its own exit. Today only the Cloudflare entries: 443 closed in `ufw`, `UP_MBIT` empty, `vpn-upnp` off. If the direct ways in are opened at home, they open on `pi` (pi-vpn README, moving-day checklist steps 1–9, on the home router) | Its own exit (Bring-up step 8), tunnel, hostname, DuckDNS name and secrets, entries named `Pi2-…`. Clients import both (pi-vpn README, "Two Pis") |
@@ -470,6 +470,10 @@ In SF:
 6. Bring-up step 3's checks from the SF address. Then feed-relay with `FEED_RELAY_POLL_PHASE=0.5` (`ssh pi2 'sudo
    systemctl enable --now feed-relay'`, after the bot's `relay.pis` entry of Bring-up step 5), and feed-capture's
    measurement and start (Bring-up step 6).
+   2026-12-17: the checks all passed from SF (PM US; NBB, LNB and the other feed-relay hosts 200; `reachability.py`
+   "all reachable"). feed-relay enabled and running on pi2 with phase 0.5, `/healthz` 200 from the VPS. Measurement
+   started (22:00 UTC, 24 h). Still to do: `FEED_RELAY_PI2_TOKEN` in the VPS `.env` and a bot restart; analysing the
+   measurement and starting feed-capture.
 7. **Which Pi is primary** is the bot's config (`PMUS_RELAY_URL` primary, `PMUS_RELAY_BACKUP_URL` backup), not
    speed. Compare both legs of an order for each Pi: VPS to Pi (`tailscale ping` from the VPS, or `/healthz` timed)
    and Pi to PM US: `sudo /opt/pi-health/pi-health --latency` on each Pi prints both, against its 7-day normal

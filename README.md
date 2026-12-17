@@ -489,6 +489,11 @@ In SF:
    yet. `vpn-speedtest`: uploads 124-215 Mbit/s over two runs (one low outlier, otherwise 176-215), suggested
    `UP_MBIT` 111 then 158; Cloudflare refused the download test (403). Not yet: the router's port forward, DuckDNS,
    `ufw` 443, `PUBLIC_IP4`, `UP_MBIT`, the phone test, the client files, the spare.
+   **The SF gateway is the landlord's** (their Xfinity account; the label's Wi-Fi password is not the admin login),
+   so no port forward or UPnP for now. `vpn-selftest` in SF: the Cloudflare tunnel PASS (exits from the SF line),
+   REALITY and Hysteria2 PASS on loopback. pi2 serves its Cloudflare entries only, as before the move, unless the
+   landlord adds a forward. The direct ways in stay `pi`'s, at home. Whether the gateway passes inbound IPv6 is
+   untested (the VPS has no IPv6; a phone on mobile data could test it, with 443 open in `ufw`).
 
 ### Moving alert-agent
 

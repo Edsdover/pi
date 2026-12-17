@@ -88,7 +88,7 @@ capped at 800 MB and run at lower CPU/IO weight than the relay.
 | `tailscaled` | Tailscale: SSH, VPS ↔ Pi relay traffic, MagicDNS |
 | `chrony` + `chrony-wait` | Clock. Replaces `systemd-timesyncd`. pmus-relay waits for the clock to sync before it starts, because PM US rejects signatures more than 30 s off and the Pi has no RTC battery |
 | `ufw` | Firewall |
-| `NetworkManager` | Ethernet first (route metric 100); saved Wi-Fi carries traffic only when the cable is out (metric 600). `Google Wifi` (home) and `sf-wifi` (password not yet verified) on both Pis; pi2 is the one that needs `sf-wifi`. On Wi-Fi alone the relay and the Cloudflare VPN path work; the direct VPN ways in, UPnP and `vpn-qos` assume eth0 |
+| `NetworkManager` | Ethernet first (route metric 100); saved Wi-Fi carries traffic only when the cable is out (metric 600). `Google Wifi` (home) and `sf-wifi` (password verified on pi2 in SF, 2026-12-17) on both Pis; pi2 is the one that needs `sf-wifi`. On Wi-Fi alone the relay and the Cloudflare VPN path work; the direct VPN ways in, UPnP and `vpn-qos` assume eth0 |
 | `unattended-upgrades` | Debian security updates, plus cloudflared from Cloudflare's apt repo. Nothing from the Raspberry Pi archive (kernel, firmware, `rpi-eeprom`) or from Tailscale's repo: those wait for a hand upgrade. At a quiet time, on one Pi at a time: `apt list --upgradable`, then `sudo apt-get -o Dpkg::Options::=--force-confold full-upgrade` and, if `/var/run/reboot-required` exists, `sudo reboot` (the relay is back in under a minute, inside the bot's 3-beat failover window: `pi`, 2026-11-28, 37 s), then `sudo clone-spare` (a new kernel makes the spare stale). The bootloader itself only changes with `sudo rpi-eeprom-update -a`; both Pis are on the 2026-05-11 one |
 | `ssh`, `avahi-daemon`, `cron`, `bluetooth`, `cloud-init` | Stock Raspberry Pi OS / Debian. Nothing of ours uses bluetooth or cron |
 
@@ -154,6 +154,15 @@ All of them restart a service that is already running, so it picks up the new co
   to the router when a link reconnects. alert-agent and feed-capture are fenced off the LAN and can only use
   `100.100.100.100`. If it ever happens anyway, `pi-health` posts it, and
   `sudo tailscale set --accept-dns=false && sudo tailscale set --accept-dns=true` puts it back.
+  **The cost: the upstream is frozen to one site's router.** Tailscale forwards to the nameserver in
+  `/etc/resolv.pre-tailscale-backup.conf`, saved when it was set up, and with `dns=none` nothing changes it when
+  the Pi moves. At a new site DNS fails, chrony cannot reach a time server, and (the Pi has no battery clock) the
+  clock is wherever it last stopped, so every TLS certificate looks not yet valid and Tailscale cannot log in. The
+  Pi is then reachable only on the LAN. pi2 in SF, 2026-12-17: upstream still `192.168.1.1`, clock 18 days behind.
+  The fix, over the LAN (`ssh <pi>-local`), with the new router's address:
+  `sudo tailscale set --accept-dns=false; echo 'nameserver <router>' | sudo tee /etc/resolv.conf;
+  sudo tailscale set --accept-dns=true; sudo systemctl restart chrony` (chrony steps the clock only in its first
+  three updates, `makestep 1 3`, hence the restart). Tailscale comes back by itself, without a new login.
 - Packages: `git`, `rsync`, `curl`, `python3-venv`, `miniupnpc`. `rpi-clone` in `/usr/local/sbin`.
 - `net-watchdog` and `wifi-keeper` (each + service and timer) and `clone-spare`, installed by hand from
   `pmus-relay/deploy/pi/` (both Pis have `wifi-keeper` since 2026-12-10), and
@@ -316,8 +325,8 @@ fresh install, not a clone of `pi`'s card (see above).
 | Hostname, Tailscale | `pi`, `100.67.30.77` | `pi2`, `100.89.126.33` (`pi2.tailf0f0b7.ts.net`). `Host pi2` and `pi2-local` on the desktop and the Mac |
 | Card | Samsung PRO Endurance 32 GB | SanDisk Max Endurance 32 GB |
 | Spare drive | SanDisk Ultra 64 GB, `SPARE_ID=97879b36` | SanDisk Ultra 32 GB, `SPARE_ID=f15fdaff` since its `-f` clone on 2026-11-28 (`/etc/clone-spare.conf` and `/etc/feed-capture/copy.conf`; pass it as feed-capture's `--spare-id`) |
-| LAN | Home: `.197` eth0, `.198` wlan0 | Home: `.155` eth0, `.156` wlan0; SF: to note on arrival |
-| Wi-Fi | `Google Wifi` (and `sf-wifi`, no longer needed) | `Google Wifi` and `sf-wifi` (password unverified until SF) |
+| LAN | Home: `.197` eth0, `.198` wlan0 | Home: `.155` eth0, `.156` wlan0; SF (`10.0.0.0/24`, router `10.0.0.1`): `.238` eth0, `.239` wlan0 |
+| Wi-Fi | `Google Wifi` (and `sf-wifi`, no longer needed) | `Google Wifi` and `sf-wifi` (joined in SF 2026-12-17) |
 | PM US key, relay tokens | Its own | Its own, and the matching entries in the bot's config |
 | `net-watchdog`'s second peer | `pi2`, once they are at different sites | `pi`, likewise |
 | VPN | Tunnel `pi-static`, `static.edwindover.com`, `NAME=Pi`, its DuckDNS name; `UP_MBIT` to measure at home if the direct ways in open | Tunnel `pi2-static`, `static2.edwindover.com`, `NAME=Pi2`; DuckDNS name and `UP_MBIT` in SF |
@@ -436,7 +445,7 @@ Before it leaves:
 
 0. ✅ Bring-up steps 5–11 done: everything installed, the alert-agent standby proven, the spare cloned.
 1. ✅ Save `sf-wifi` on pi2 ("Set up by hand"), so it has a Wi-Fi backup in SF. Done 2026-11-28, copied from `pi`;
-   the password is still unverified.
+   the password is still unverified. (It joined in SF on 2026-12-17.)
 2. Nothing to move: alert-agent, feed-relay and feed-capture all stay on `pi`.
 3. `sudo clone-spare` on pi2 after its last deploy (feed-relay `2e64f2e` on 2026-12-15, still stopped), then shut it
    down with `ssh pi2 sudo poweroff`, from the Mac if the desktop is already off (the one
@@ -449,7 +458,9 @@ In SF:
 
 4. Put the USB reader back in a blue USB 3 port, plug in Ethernet, then power. Everything after this is remote over
    `ssh pi2`. Check the Wi-Fi backup joined: `nmcli -f NAME,DEVICE con show --active` should list `sf-wifi` on
-   `wlan0` (if not, the saved password is wrong: fix it in `sudo nmtui`). Note its LAN addresses above.
+   `wlan0` (if not, the saved password is wrong: fix it in `sudo nmtui`). Note its LAN addresses above. If pi2
+   does not show up on Tailscale, its DNS still points at the home router: see "DNS stays Tailscale's" in "Set up
+   by hand" for the fix over `ssh pi2-local`. (Done 2026-12-17: this happened; SF router `10.0.0.1`.)
 5. Run the $0.05 place-and-cancel through pi2 (above), first thing: California is not verified for this account.
    If it is refused, the bot needs no change: it marks a relay unusable on its first geo-refused write
    (PMUS_RELAY_SPEC §12.4), and `pi` carries alone. But `pi` then has no backup until it is resolved, and if `pi`

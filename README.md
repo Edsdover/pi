@@ -328,7 +328,7 @@ fresh install, not a clone of `pi`'s card (see above).
 | LAN | Home: `.197` eth0, `.198` wlan0 | Home: `.155` eth0, `.156` wlan0; SF (`10.0.0.0/24`, router `10.0.0.1`): `.238` eth0, `.239` wlan0 |
 | Wi-Fi | `Google Wifi` (and `sf-wifi`, no longer needed) | `Google Wifi` and `sf-wifi` (joined in SF 2026-12-17) |
 | PM US key, relay tokens | Its own | Its own, and the matching entries in the bot's config |
-| `net-watchdog`'s second peer | `pi2`, once they are at different sites | `pi`, likewise |
+| `net-watchdog`'s second peer | `pi2` (since 2026-12-17, drop-in `net-watchdog.service.d/override.conf`) | `pi`, likewise |
 | VPN | Tunnel `pi-static`, `static.edwindover.com`, `NAME=Pi`, its DuckDNS name; `UP_MBIT` to measure at home if the direct ways in open | Tunnel `pi2-static`, `static2.edwindover.com`, `NAME=Pi2`; DuckDNS name and `UP_MBIT` in SF |
 
 ### Bring-up order
@@ -479,8 +479,16 @@ In SF:
    and Pi to PM US: `sudo /opt/pi-health/pi-health --latency` on each Pi prints both, against its 7-day normal
    (and pi-health posts if either slows down for 30 minutes). If pi2 is clearly faster, swap the two in the VPS
    `.env` (a bot restart), along with the two `_NAME`s.
+   2026-12-17, pi2's first half hour in SF: VPS leg pi 168-177 ms, pi2 158-159 ms; PM US leg pi 106 ms, pi2 104 ms.
+   Both direct. A 10-18 ms edge on a ~280 ms round trip, from one half hour: no swap yet. Look again once pi2 has a
+   few days of SF history (its 7-day normal is still mostly home).
 8. The VPN moving-day steps for pi2 (pi-vpn README), `UP_MBIT` measured on the SF line, and each Pi's
    `net-watchdog` given the other as a second peer ("Set up by hand").
+   2026-12-17: ✅ watchdog peers on both Pis. SF router: an Xfinity gateway at `10.0.0.1`, UPnP off; a public IPv4
+   (`sudo vpn-netcheck`; CGNAT not ruled out until the gateway's WAN IP is read), global IPv6. pi2 has no DuckDNS name
+   yet. `vpn-speedtest`: uploads 124-215 Mbit/s over two runs (one low outlier, otherwise 176-215), suggested
+   `UP_MBIT` 111 then 158; Cloudflare refused the download test (403). Not yet: the router's port forward, DuckDNS,
+   `ufw` 443, `PUBLIC_IP4`, `UP_MBIT`, the phone test, the client files, the spare.
 
 ### Moving alert-agent
 

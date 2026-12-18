@@ -312,7 +312,7 @@ fresh install, not a clone of `pi`'s card (see above).
 |---|---|---|
 | `pmus-relay` | Primary relay: `PMUS_RELAY_URL`, `PMUS_RELAY_NAME=pi` | Backup relay since 2026-11-28: `PMUS_RELAY_BACKUP_URL`, `PMUS_RELAY_BACKUP_NAME=pi2` (it took the retired desktop's slot). The bot heartbeats both, writes through one, and tells each its role, so the standby's dead-man switch holds fire (`sports-trader/docs/PMUS_RELAY_SPEC.md` §12). Its own PM US key and token |
 | `feed-relay` | Runs | Runs since 2026-12-17 (in SF), with `FEED_RELAY_POLL_PHASE=0.5` in its `/etc/feed-relay/env` so its polls fall between `pi`'s. The bot reads it (`FEED_RELAY_PI2_TOKEN` in the VPS `.env`) since 2026-12-17. The bot reads both and keeps the first copy of each state (its SPEC §4a) |
-| `feed-capture` | Runs | Installed but stopped (Bring-up step 6). In SF, its one-day measurement runs 2026-12-17 22:00 to 12-18 22:00 UTC; it starts only after that is analysed (its README, "Two Pis") |
+| `feed-capture` | Runs | Runs since 2026-12-18 22:06 UTC, after its one-day measurement in SF passed (its README, "Before it starts") |
 | `pi-health` | Runs | Runs (since 2026-11-28): posts to #info only when a problem starts, independent of alert-agent |
 | `alert-agent` + `changelog-watch` | Run | Installed (Bring-up step 7) and kept current, stopped and disabled. One Discord bot: two running agents would both answer every alert. See "Moving alert-agent" |
 | `pi-vpn` | Its own exit. Today only the Cloudflare entries: 443 closed in `ufw`, `UP_MBIT` empty, `vpn-upnp` off. If the direct ways in are opened at home, they open on `pi` (pi-vpn README, moving-day checklist steps 1–9, on the home router) | Its own exit (Bring-up step 8), tunnel, hostname, DuckDNS name and secrets, entries named `Pi2-…`. Clients import both (pi-vpn README, "Two Pis") |
@@ -329,12 +329,12 @@ fresh install, not a clone of `pi`'s card (see above).
 | Wi-Fi | `Google Wifi` (and `sf-wifi`, no longer needed) | `Google Wifi` and `sf-wifi` (joined in SF 2026-12-17) |
 | PM US key, relay tokens | Its own | Its own, and the matching entries in the bot's config |
 | `net-watchdog`'s second peer | `pi2` (since 2026-12-17, drop-in `net-watchdog.service.d/override.conf`) | `pi`, likewise |
-| VPN | Tunnel `pi-static`, `static.edwindover.com`, `NAME=Pi`, its DuckDNS name; `UP_MBIT` to measure at home if the direct ways in open | Tunnel `pi2-static`, `static2.edwindover.com`, `NAME=Pi2`; DuckDNS name and `UP_MBIT` in SF |
+| VPN | Tunnel `pi-static`, `static.edwindover.com`, `NAME=Pi`, its DuckDNS name; `UP_MBIT` to measure at home if the direct ways in open | Tunnel `pi2-static`, `static2.edwindover.com`, `NAME=Pi2`; `UP_MBIT=150` (SF, 2026-12-18); no DuckDNS name (the SF gateway is the landlord's: no direct ways in) |
 
 ### Bring-up order
 
 How pi2 was built, and how any new Pi is built (pi2's values in parentheses). Steps 1–5, 6.1–6.2 and 7–11 were done
-on pi2 on 2026-11-28 and 29; 6.3–6.4 come once it is in SF.
+on pi2 on 2026-11-28 and 29; 6.3–6.4 in SF on 2026-12-17 and 18.
 
 1. ✅ Install Raspberry Pi OS (Debian 13) on an endurance card (SanDisk Max Endurance or Samsung PRO Endurance),
    its hostname (`pi2`), both SSH keys (Imager settings in "Set up by hand"). Join the tailnet and **disable its
@@ -372,12 +372,12 @@ on pi2 on 2026-11-28 and 29; 6.3–6.4 come once it is in SF.
       (owner's OK). The id is the first 8 hex digits of the spare's PARTUUID, as in its `/etc/clone-spare.conf`
       (pi2: `f15fdaff`). pmus-relay on the Pi must already carry the on-Pi timing probe (any pmus-relay from `6a1eaeb`
       on).
-   3. The one-day measurement, once it is at its own site (for pi2, in SF): `ssh pi2 'sudo systemd-run
+   3. ✅ The one-day measurement, once it is at its own site (for pi2, in SF): `ssh pi2 'sudo systemd-run
       --unit=feed-capture-measure --collect /opt/feed-capture/tools/measure/measure.sh 24'`. A day later, before any
       reboot (the samples are on tmpfs), copy `samples.tsv` and the relay's `on-pi ms` lines off and run
       `tools/measure/analyze.py` on them. **Stop and report if the on hours' p95 is more than 10 ms over the off
       hours'.** `pi` measured -0.03 ms, 2.4% of a core, 133 MiB at peak.
-   4. Keep the caps (CPUQuota=25%, MemoryMax=300M) unless its numbers need others; then `FEED_CAPTURE_HOST=pi2 sh
+   4. ✅ Keep the caps (CPUQuota=25%, MemoryMax=300M) unless its numbers need others; then `FEED_CAPTURE_HOST=pi2 sh
       deploy.sh --start` (owner's OK): the capture full-time, and the weekly copy to its spare each Sunday.
    5. Alerts are pi-health's once the capture is enabled; leave alert-agent's `FEED_CAPTURE_STATUS` unset. Pull its
       data with `sh tools/pull.sh pi2`, into its own folder: the review never mixes the two Pis' timings.
@@ -473,7 +473,8 @@ In SF:
    2026-12-17: the checks all passed from SF (PM US; NBB, LNB and the other feed-relay hosts 200; `reachability.py`
    "all reachable"). feed-relay enabled and running on pi2 with phase 0.5, `/healthz` 200 from the VPS. Measurement
    started (22:00 UTC, 24 h). `FEED_RELAY_PI2_TOKEN` in the VPS `.env` (old one `~/env.bak-2026-12-17`), bot restarted
-   22:10 UTC: it reads both Pis, pi2 with 0 failures. Still to do: analysing the measurement and starting feed-capture.
+   22:10 UTC: it reads both Pis, pi2 with 0 failures. 2026-12-18: the measurement passed (relay p95 -0.01 ms with the capture on; numbers in feed-capture's README) and
+   feed-capture started on pi2 at 22:06 UTC, `0047f8b`, the same as `pi`.
 7. **Which Pi is primary** is the bot's config (`PMUS_RELAY_URL` primary, `PMUS_RELAY_BACKUP_URL` backup), not
    speed. Compare both legs of an order for each Pi: VPS to Pi (`tailscale ping` from the VPS, or `/healthz` timed)
    and Pi to PM US: `sudo /opt/pi-health/pi-health --latency` on each Pi prints both, against its 7-day normal
@@ -488,7 +489,8 @@ In SF:
    (`sudo vpn-netcheck`; CGNAT not ruled out until the gateway's WAN IP is read), global IPv6. pi2 has no DuckDNS name
    yet. `vpn-speedtest`: uploads 124-215 Mbit/s over two runs (one low outlier, otherwise 176-215), suggested
    `UP_MBIT` 111 then 158; Cloudflare refused the download test (403). Not yet: the router's port forward, DuckDNS,
-   `ufw` 443, `PUBLIC_IP4`, `UP_MBIT`, the phone test, the client files, the spare.
+   `ufw` 443, `PUBLIC_IP4`, the phone test, the client files, the spare. `UP_MBIT=150` set 2026-12-18 22:10 UTC,
+   after the measurement (`/etc/default/vpn-qos`, old copy `.bak-2026-12-18`); CAKE active, relay heartbeats fine.
    **The SF gateway is the landlord's** (their Xfinity account; the label's Wi-Fi password is not the admin login),
    so no port forward or UPnP for now. `vpn-selftest` in SF: the Cloudflare tunnel PASS (exits from the SF line),
    REALITY and Hysteria2 PASS on loopback. pi2 serves its Cloudflare entries only, as before the move, unless the

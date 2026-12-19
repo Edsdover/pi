@@ -489,7 +489,9 @@ In SF:
    (`sudo vpn-netcheck`; CGNAT not ruled out until the gateway's WAN IP is read), global IPv6. pi2 has no DuckDNS name
    yet. `vpn-speedtest`: uploads 124-215 Mbit/s over two runs (one low outlier, otherwise 176-215), suggested
    `UP_MBIT` 111 then 158; Cloudflare refused the download test (403). Not yet: the router's port forward, DuckDNS,
-   `ufw` 443, `PUBLIC_IP4`, the phone test, the client files, the spare. `UP_MBIT=150` set 2026-12-18 22:10 UTC,
+   `ufw` 443, `PUBLIC_IP4`, the phone test, the spare. Client files (2026-12-18): both Pis' copied to the Mac,
+   `~/pi-vpn-client` and `~/pi2-vpn-client` (700/600), while the desktop is off; pi2's subscription serves `Pi2-CF`
+   and `Pi2-CF-IP` only. `UP_MBIT=150` set 2026-12-18 22:10 UTC,
    after the measurement (`/etc/default/vpn-qos`, old copy `.bak-2026-12-18`); CAKE active, relay heartbeats fine.
    **The SF gateway is the landlord's** (their Xfinity account; the label's Wi-Fi password is not the admin login),
    so no port forward or UPnP for now. `vpn-selftest` in SF: the Cloudflare tunnel PASS (exits from the SF line),
